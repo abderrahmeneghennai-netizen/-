@@ -4,15 +4,6 @@ import { CATEGORIES, parseElements, filterResults, distanceM, esc } from './lib.
 
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
-const idb = (mode, fn) => new Promise((ok, ko) => {
-  const r = indexedDB.open('rafiq', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('kv');
-  r.onerror = () => ko(r.error);
-  r.onsuccess = () => { const q = fn(r.result.transaction('kv', mode).objectStore('kv')); q.onsuccess = () => ok(q.result); q.onerror = () => ko(q.error); };
-});
-const packGet = (city) => idb('readonly', (o) => o.get('pack.' + city)).catch(() => null);
-const packSet = (city, v) => idb('readwrite', (o) => o.put(v, 'pack.' + city));
-
 const store = {
   get(k, d) { try { const v = localStorage.getItem('rafiq.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('rafiq.' + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
