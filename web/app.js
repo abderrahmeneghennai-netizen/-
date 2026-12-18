@@ -1,8 +1,7 @@
 import { PLACES, MOSQUES, GUIDE, GUIDE_SOURCES, OFFICIAL, CONSULTED } from './data.js';
 import { STR } from './i18n.js';
-import { CATEGORIES, overpassQuery, parseElements, filterResults, distanceM, esc } from './lib.js';
+import { CATEGORIES, parseElements, filterResults, distanceM, esc } from './lib.js';
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
 const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 
 const idb = (mode, fn) => new Promise((ok, ko) => {
@@ -24,7 +23,7 @@ const S = {
   favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []),
   city: 'makkah', kind: '', q: '',
   around: { cat: 'water', radius: 1000, from: 'mosque', filters: {}, results: null, savedAt: null, center: null, error: '', loading: false },
-  pack: { busy: '', info: null }, focus: null, editing: null
+  focus: null, editing: null
 };
 
 const t = (k) => STR[k]?.[S.lang] ?? k;
@@ -90,9 +89,7 @@ const views = {
       <div class="seg wide">${['makkah', 'madinah'].map((c) => `<button type="button" data-act="city" data-id="${c}" aria-pressed="${S.city === c}">${t(c)}</button>`).join('')}</div>
       <button class="btn gold wide" type="submit">${t('go')}</button>
     </form>
-    <div class="card"><h3>${t('packTitle')}</h3><p class="meta">${t('packInfo')}</p>
-      <button class="btn gold" type="button" data-act="pack" id="packbtn">${t('packBtn')} · ${t(S.city)}</button>
-      <p class="meta" id="packmsg">${packMsg()}</p></div>
+    <p class="meta">Données locales intégrées à l’application : aucune installation supplémentaire.</p>
     <div id="results">${aroundResults()}</div>`;
   },
   map() {
@@ -138,65 +135,8 @@ function placeList() {
   return list.length ? list.map(placeCard).join('') : `<p class="empty">—</p>`;
 }
 
-function packMsg() {
-  const k = S.pack;
-  if (k.busy) return `${t('packBusy')} ${k.busy}`;
-  if (k.error) return `${t(k.error === 'offline' ? 'packNeedNet' : 'packFail')} (${k.error}${k.info?.partial ? `, ${k.info.partial}/${Object.keys(CATEGORIES).length}` : ''})`;
-  return k.info ? `${t('packDone')} ${new Date(k.info.at).toLocaleString(S.lang)}` : '';
-}
-const MIRRORS = [OVERPASS, 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function fetchPackPart(cat, c) {
-  const body = new URLSearchParams({ data: overpassQuery(cat, c, 5000, 5000, 90) });
-  let why = 'net';
-  for (let round = 0; round < 3; round++) {
-    for (const url of MIRRORS) {
-      try {
-        const res = await fetch(url, { method: 'POST', body, signal: AbortSignal.timeout(100000) });
-        if (!res.ok) { why = 'HTTP ' + res.status; continue; }
-        const json = await res.json();
-        if (json.remark && /timed out|out of memory|runtime error/i.test(json.remark)) { why = 'timeout'; continue; }
-        return json.elements || [];
-      } catch (e) { why = e.name === 'TimeoutError' ? 'timeout' : (navigator.onLine ? 'net' : 'offline'); }
-    }
-    await wait(2500 * (round + 1));
-  }
-  throw new Error(why);
-}
-async function downloadPack() {
-  const k = S.pack;
-  if (k.busy) return;
-  const city = S.city, c = MOSQUES[city], cats = Object.keys(CATEGORIES);
-  const old = await packGet(city);
-  const rec = { at: Date.now(), center: c, data: { ...(old?.data || {}) }, complete: false };
-  k.error = ''; k.info = null; k.busy = '…';
-  const upd = () => { const m = $('#packmsg'); if (m) m.textContent = packMsg(); const b = $('#packbtn'); if (b) b.disabled = !!k.busy; };
-  upd();
-  let done = 0;
-  try {
-    if (!navigator.onLine) throw new Error('offline');
-    for (const cat of cats) {
-      k.busy = `${t(cat)} (${done}/${cats.length})`; upd();
-      rec.data[cat] = await fetchPackPart(cat, c);
-      done++;
-      await packSet(city, rec);
-    }
-    rec.complete = true; await packSet(city, rec);
-    k.info = { at: rec.at };
-  } catch (e) {
-    k.error = e.message || 'net'; k.done = done;
-    if (done) { await packSet(city, rec); k.info = { at: rec.at, partial: done }; }
-  }
-  k.busy = ''; upd();
-}
 async function bankGet(city) {
   try { const r = await fetch(`bank/${city}.json`); return r.ok ? await r.json() : null; } catch { return null; }
-}
-async function fromPack(coord, a) {
-  const pack = (await packGet(S.city)) || (await bankGet(S.city));
-  if (!pack?.data?.[a.cat]) return null;
-  const list = parseElements({ elements: pack.data[a.cat] }, coord, S.lang).filter((x) => x.distance <= a.radius);
-  return { list, at: pack.at };
 }
 
 function aroundResults() {
@@ -233,39 +173,23 @@ const position = () => new Promise((ok, ko) => navigator.geolocation
 async function searchAround() {
   const a = S.around;
   const seq = (searchAround.seq = (searchAround.seq || 0) + 1);
-  Object.assign(a, { loading: true, error: '', results: null, savedAt: null, fromPack: false, filters: {} });
+  Object.assign(a, { loading: true, error: '', results: null, savedAt: null, fromPack: true, filters: {} });
   render();
-  let coord = MOSQUES[S.city], me = false, key = null;
+  let coord = MOSQUES[S.city], me = false;
   try {
-    const bank = await bankGet(S.city);
-    if (bank?.data?.[a.cat]) {
-      if (a.from === 'me') { try { coord = await position(); me = true; } catch { throw new Error('geoError'); } }
-      if (seq !== searchAround.seq) return;
-      a.center = { coord, me }; a.results = parseElements({ elements: bank.data[a.cat] }, coord, S.lang).filter((x) => x.distance <= a.radius);
-      a.savedAt = bank.at; a.fromPack = true; a.loading = false;
-      const box = $('#results'); if (box) box.innerHTML = aroundResults();
-      return;
-    }
     if (a.from === 'me') {
-      try { coord = await position(); me = true; } catch { throw new Error('geoError'); }
+      try { coord = await position(); me = true; }
+      catch { throw new Error('geoError'); }
     }
-    if (!me) key = `cache.${a.cat}.${S.city}.${a.radius}`;
-    const res = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(a.cat, coord, a.radius) }), signal: AbortSignal.timeout(30000) });
-    if (!res.ok) throw new Error('netError');
-    const json = await res.json();
+    const bank = await bankGet(S.city);
     if (seq !== searchAround.seq) return;
-    if (json.remark && !json.elements?.length) throw new Error('netError');
-    if (key) store.set(key, { at: Date.now(), json });
+    if (!bank?.data?.[a.cat]) throw new Error('localDataMissing');
     a.center = { coord, me };
-    a.results = parseElements(json, coord, S.lang);
+    a.results = parseElements({ elements: bank.data[a.cat] }, coord, S.lang).filter((x) => x.distance <= a.radius);
+    a.savedAt = bank.at;
   } catch (e) {
     if (seq !== searchAround.seq) return;
-    a.error = e.message === 'geoError' ? 'geoError' : 'netError';
-    const c = key && store.get(key);
-    const pk = e.message === 'geoError' ? null : await fromPack(coord, a);
-    if (seq !== searchAround.seq) return;
-    if (pk) { a.error = ''; a.center = { coord, me }; a.results = pk.list; a.savedAt = pk.at; a.fromPack = true; }
-    else if (c) { a.center = { coord, me }; a.results = parseElements(c.json, coord, S.lang); a.savedAt = c.at; }
+    a.error = e.message === 'geoError' ? 'geoError' : 'localDataMissing';
   }
   a.loading = false;
   const box = $('#results'); if (box) box.innerHTML = aroundResults();
@@ -334,7 +258,7 @@ const actions = {
   'plan-edit'(id) { openEditor(S.plan.find((x) => x.id === id)); },
   'plan-del'(id) { S.plan = S.plan.filter((x) => x.id !== id); store.set('plan', S.plan); render(); },
   'plan-share'() { share([t('plan'), ...S.plan.map((i) => `${i.date || ''} ${i.time || ''} ${place(i.place).text[S.lang].name}${i.note ? ' : ' + i.note : ''}`.trim())].join('\n')); },
-  pack() { downloadPack(); },
+
   reset() { S.steps = []; store.set('steps', []); render(); }
 };
 
