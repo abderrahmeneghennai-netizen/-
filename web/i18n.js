@@ -57,6 +57,7 @@ export const STR = {
   osm: K('Données OpenStreetMap, saisies par des contributeurs et non vérifiées par nous. Confirmez sur place.', 'بيانات OpenStreetMap يضيفها متطوعون ولم نتحقق منها. تأكد في المكان.', 'OpenStreetMap data, entered by contributors and not verified by us. Confirm on site.'),
   noRates: K('Aucun tarif ni disponibilité de chambre n’est affiché dans cette version : contactez l’établissement.', 'لا تعرض هذه النسخة أسعار الغرف ولا توفرها: تواصل مع المنشأة.', 'This version shows no room rates or availability: contact the property.'),
   cached: K('Résultats enregistrés le', 'نتائج محفوظة بتاريخ', 'Results saved on'),
+  localDataMissing: K('Cette catégorie n’est pas présente dans la banque locale intégrée.', 'هذه الفئة غير موجودة في قاعدة البيانات المدمجة.', 'This category is not included in the bundled offline database.'),
   netError: K('Recherche impossible (pas de connexion ou service occupé). Réessayez.', 'تعذر البحث (لا يوجد اتصال أو الخدمة مشغولة). حاول مجددًا.', 'Search failed (no connection or busy service). Try again.'),
   geoError: K('Position indisponible. Vérifiez l’autorisation GPS.', 'تعذر تحديد الموقع. تحقق من إذن GPS.', 'Location unavailable. Check GPS permission.'),
   website: K('Site web', 'الموقع الإلكتروني', 'Website'),
