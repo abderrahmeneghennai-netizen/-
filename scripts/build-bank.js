@@ -1,6 +1,6 @@
 // Génère la banque embarquée : web/bank/makkah.json et web/bank/madinah.json.
-// À lancer UNE fois sur un ordinateur connecté à Internet :  node scripts/build-bank.js
-// Puis :  npm run apk   -> l'APK contient la banque, l'utilisateur n'a rien à télécharger.
+// À lancer UNE fois sur un ordinateur connecté à Internet : node scripts/build-bank.js
+// Puis : npm run apk -> l'APK contient la banque, l'utilisateur n'a rien à télécharger.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { overpassQuery, compactElement, CATEGORIES } from '../web/lib.js';
 
@@ -23,7 +23,8 @@ async function part(cat, c) {
     }
     await wait(5000 * (round + 1));
   }
-  throw new Error('échec : ' + cat);
+  console.warn('AVERTISSEMENT : catégorie indisponible, elle sera vide :', cat);
+  return [];
 }
 
 await mkdir(new URL('../web/bank/', import.meta.url), { recursive: true });
@@ -35,5 +36,6 @@ for (const [city, c] of Object.entries(CITIES)) {
     await wait(2000);
   }
   await writeFile(new URL(`../web/bank/${city}.json`, import.meta.url), JSON.stringify({ at: Date.now(), center: c, radius: RADIUS, source: 'OpenStreetMap contributors (ODbL)', data }));
+  console.log('Banque sauvegardée :', city);
 }
 console.log('Banque écrite dans web/bank/. Lancez maintenant : npm run apk');
