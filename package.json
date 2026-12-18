@@ -1,0 +1,13 @@
+{
+  "name": "rafiq-al-haramain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test tests/unit.test.js",
+    "test:ui": "node tests/ui.test.cjs",
+    "apk": "bash scripts/build-apk.sh"
+  },
+  "dependencies": { "maplibre-gl": "4.7.1" }
+}
