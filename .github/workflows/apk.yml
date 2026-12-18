@@ -1,5 +1,5 @@
 name: Construire l'APK avec la banque de données
-on: workflow_dispatch
+on: [workflow_dispatch, push]
 jobs:
   build:
     runs-on: ubuntu-24.04
