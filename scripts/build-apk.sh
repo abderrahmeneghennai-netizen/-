@@ -10,7 +10,7 @@ cp node_modules/maplibre-gl/dist/maplibre-gl.css web/vendor/maplibre-gl.css
 cp -r web $B/assets/web
 aapt package -f -m -J $B/gen -M android/AndroidManifest.xml -S android/res -A $B/assets -I $JAR -F $B/unsigned.apk
 javac -source 8 -target 8 -Xlint:-options -bootclasspath $JAR -d $B/classes $(find android/src $B/gen -name '*.java')
-dx --dex --output=$B/classes.dex $B/classes
+dalvik-exchange --dex --output=$B/classes.dex $B/classes
 (cd $B && aapt add unsigned.apk classes.dex >/dev/null)
 zipalign -f 4 $B/unsigned.apk $B/aligned.apk
 [ -f android/debug.keystore ] || keytool -genkeypair -keystore android/debug.keystore -storepass android -keypass android -alias rafiq -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Rafiq test build" >/dev/null 2>&1
