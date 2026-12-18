@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#081426">
+<title>Rafiq Al Haramain</title>
+<link rel="icon" href="logo.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="logo.svg" alt="" width="32" height="32"><strong id="brand"></strong>
+  <span id="off" hidden></span>
+  <select id="lang"><option value="fr">FR</option><option value="ar">ع</option><option value="en">EN</option></select>
+  <button id="theme" type="button"></button>
+</header>
+<main id="view"></main>
+<nav>
+  <button data-tab="home"><i aria-hidden="true">⌂</i><span></span></button>
+  <button data-tab="places"><i aria-hidden="true">✦</i><span></span></button>
+  <button data-tab="around"><i aria-hidden="true">◎</i><span></span></button>
+  <button data-tab="map"><i aria-hidden="true">⌖</i><span></span></button>
+  <button data-tab="guide"><i aria-hidden="true">❋</i><span></span></button>
+  <button data-tab="plan"><i aria-hidden="true">☰</i><span></span></button>
+</nav>
+<dialog id="editor">
+  <form method="dialog">
+    <h3></h3>
+    <label><span data-t="date"></span><input type="date" name="date"></label>
+    <label><span data-t="time"></span><input type="time" name="time"></label>
+    <label><span data-t="note"></span><input type="text" name="note" maxlength="200"></label>
+    <div class="actions"><button class="btn gold" value="save" data-t="save"></button><button class="btn" value="cancel" data-t="cancel"></button></div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="vendor/maplibre-gl.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
