@@ -2,6 +2,7 @@
 // Chaque photo est copiée dans web/photos/ (donc dans l'APK) avec son auteur et sa licence.
 //   node scripts/build-photos.js   (internet requis ; à lancer après build-bank.js)
 import { createHash } from 'node:crypto';
+import { PLACES } from '../data.js';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { FREE_LICENSE, commonsFile } from '../web/lib.js';
 
@@ -56,12 +57,14 @@ for (const c of cities) banks[c] = JSON.parse(await readFile(new URL(`../web/ban
 const all = cities.flatMap((c) => banks[c].places);
 
 const wdIds = [...new Set(all.filter((p) => p.wd).map((p) => p.wd))];
-const wpTitles = [...new Set(all.filter((p) => p.src === 'curated' && /wikipedia\.org\/wiki\//.test(p.source?.url || '')).map((p) => decodeURIComponent(p.source.url.split('/wiki/')[1])))];
+const wikiTitle = (p) => /wikipedia\.org\/wiki\//.test(p.source?.url || '') ? decodeURIComponent(p.source.url.split('/wiki/')[1]) : null;
+const wpTitles = [...new Set([...all.filter((p) => p.src === 'curated'), ...PLACES].map(wikiTitle).filter(Boolean))];
 const byWd = wdIds.length ? await wikidataImages(wdIds) : {};
 const byWp = wpTitles.length ? await wikipediaImages(wpTitles) : {};
 const fileOf = (p) => commonsFile(p.commons) || byWd[p.wd] || (p.src === 'curated' && byWp[decodeURIComponent((p.source?.url || '').split('/wiki/')[1] || '')]) || null;
 
-const files = [...new Set(all.map(fileOf).filter(Boolean))];
+const curatedFileOf = (p) => { const title = wikiTitle(p); return title ? byWp[title] || null : null; };
+const files = [...new Set([...all.map(fileOf), ...PLACES.map(curatedFileOf)].filter(Boolean))];
 const info = await fileInfo(files);
 await mkdir(new URL('../web/photos/', import.meta.url), { recursive: true });
 let kept = 0, refused = 0;
@@ -140,6 +143,24 @@ for (const city of cities) {
     console.log(city, cat, 'photo illustrative partagée');
   }
 }
+// Photos des fiches principales affichées dans l'écran « Lieux ».
+const curatedPhotos = {};
+for (const p of PLACES) {
+  const f = curatedFileOf(p), i = f && info[f];
+  if (!f || !i || !FREE_LICENSE.test(i.license)) continue;
+  const name = 'p' + createHash('sha1').update(f).digest('hex').slice(0, 20) + '.jpg';
+  if (!done[f]) {
+    try {
+      const r = await fetch(i.url, { headers: UA, signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      await writeFile(new URL('../web/photos/' + name, import.meta.url), Buffer.from(await r.arrayBuffer()));
+      done[f] = name;
+    } catch (e) { console.log('photo du lieu ignorée', p.id, e.message); continue; }
+  }
+  curatedPhotos[p.id] = { path: 'photos/' + done[f], credit: i.artist, license: i.license, page: i.page };
+}
+await writeFile(new URL('../web/curated-photos.json', import.meta.url), JSON.stringify(curatedPhotos, null, 2));
+console.log('photos des fiches principales : ' + Object.keys(curatedPhotos).length + '/' + PLACES.length);
 console.log(`photos illustratives attribuées : ${illustrative}`);
 for (const c of cities) await writeFile(new URL(`../web/bank/${c}.json`, import.meta.url), JSON.stringify(banks[c]));
 console.log(`photos intégrées : ${kept} ; refusées (licence non libre ou absente) : ${refused}`);
