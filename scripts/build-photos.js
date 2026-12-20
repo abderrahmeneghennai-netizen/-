@@ -11,7 +11,7 @@ import { PLACES, CONSULTED } from '../web/data.js';
 import { EXTRA, WP_FOR_CURATED, BOX } from './landmarks-extra.js';
 
 const UA = { 'user-agent': 'rafiq-al-haramain-photo-builder/3.0 (https://github.com/abderrahmeneghennai-netizen; offline pilgrim guide)' };
-const MAX_PER_PLACE = Number(process.env.MAX_PHOTOS || 8);
+const MAX_PER_PLACE = Number(process.env.MAX_PHOTOS || 2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const strip = (h) => String(h || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
