@@ -108,7 +108,7 @@ for (const c of cities) for (const p of banks[c].places) byId[p.id] = p;
 
 // ---- lieux principaux (fiches data.js + lieux demandés)
 const targets = [
-  ...PLACES.map((p) => ({ id: p.id, city: p.city, wp: WP_FOR_CURATED[p.id] || {}, cat: WP_FOR_CURATED[p.id]?.cat, search: WP_FOR_CURATED[p.id]?.search, must: WP_FOR_CURATED[p.id]?.must, extra: false })),
+  ...PLACES.map((p) => ({ id: p.id, city: p.city, wp: WP_FOR_CURATED[p.id] || {}, cat: WP_FOR_CURATED[p.id]?.cat, search: WP_FOR_CURATED[p.id]?.search, files: WP_FOR_CURATED[p.id]?.files, must: WP_FOR_CURATED[p.id]?.must, extra: false })),
   ...EXTRA.map((e) => ({ ...e, extra: true }))
 ];
 const ORDER = ['black-stone', 'maqam', 'safa-marwa', 'masaa', 'zamzam', 'hira', 'nour', 'thawr', 'jinn', 'taneem', 'mualla', 'jamarat', 'rahma', 'muzdalifah', 'mina', 'arafat', 'kaaba', 'haram',
@@ -173,7 +173,7 @@ for (const t of targets) {
   if (!rec) { report.unresolved.push(t.id + ' (sans fiche)'); continue; }
   if (rec.lat == null && ent?.coord && inBox(t.city, ent.coord)) { rec.lat = +ent.coord[0].toFixed(6); rec.lon = +ent.coord[1].toFixed(6); rec.approx = true; rec.coordSource = `Wikidata ${qid}`; }
   // 3. candidats photo, par ordre de fiabilité éditoriale
-  let cand = [];
+  let cand = [...(t.files || [])];
   if (ent?.p18) cand.push(ent.p18);
   if (ent && !t.noArticle) for (const lang of ['en', 'ar', 'fr']) if (ent.titles[lang]) cand.push(...await articleImages(lang, ent.titles[lang]));
   cand = [...new Set(cand)];
