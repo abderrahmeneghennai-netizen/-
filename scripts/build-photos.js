@@ -77,18 +77,27 @@ async function searchFiles(query) {
 const info = {};
 async function fileInfo(files) {
   const need = files.filter((f) => !(f in info));
-  for (const ch of chunk(need, 40)) {
-    const d = await get(`${COMMONS}?${q({ action: 'query', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, titles: ch.join('|') })}`);
+  for (const ch of chunk(need, 20)) {
+    const d = await get(`${COMMONS}?${q({ action: 'query', prop: 'imageinfo|categories', cllimit: 'max', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, titles: ch.join('|') })}`);
     for (const f of ch) info[f] = null;
     for (const pg of Object.values(d?.query?.pages || {})) {
       const ii = pg.imageinfo?.[0]; if (!ii) continue;
       const m = ii.extmetadata || {};
-      info[pg.title] = { url: ii.thumburl || ii.url, w: ii.width, h: ii.height, bytes: ii.size, mime: ii.mime, license: strip(m.LicenseShortName?.value), artist: strip(m.Artist?.value) || 'Auteur inconnu', page: ii.descriptionurl };
+      info[pg.title] = { url: ii.thumburl || ii.url, w: ii.width, h: ii.height, bytes: ii.size, mime: ii.mime, cats: (pg.categories || []).map((x) => x.title).join(' '), desc: strip(m.ImageDescription?.value) + ' ' + strip(m.ObjectName?.value), license: strip(m.LicenseShortName?.value), artist: strip(m.Artist?.value) || 'Auteur inconnu', page: ii.descriptionurl };
     }
   }
 }
 const BAD = /map|logo|flag|icon|diagram|plan[_ .]|coat|locator|stamp|poster|drawing|painting|calligraph|screenshot|schema|sketch|render|banknote|coin/i;
-const good = (f) => { const i = info[f]; return i && i.mime === 'image/jpeg' && i.w >= 700 && FREE_LICENSE.test(i.license) && !BAD.test(f); };
+const BADCAT = /paint|miniature|manuscript|illustrat|drawing|\bmaps?\b|coin|numismat|diagram|engraving|lithograph|postage|banknote|calligraph|logo|flag of/i;
+const BADDESC = /\b(coin|medal|dinar|riyal note|miniature|manuscript|illustration|painting)\b/i;
+const KEY = /mecca|makkah|mekka|la mecque|medina|madinah|al-madinah|m[eé]dine|saudi|hejaz|hijaz|kaaba|ka'ba|hajj|umrah|arafa[th]?|muzdalifah|\bmina\b|zamzam|haram|masjid|mosque|مكة|المدينة|السعودية|الكعبة|الحرم|مسجد/i;
+const good = (f, must) => {
+  const i = info[f]; if (!(i && i.mime === 'image/jpeg' && i.w >= 700 && FREE_LICENSE.test(i.license) && !BAD.test(f))) return false;
+  const text = `${f} ${i.cats} ${i.desc}`;
+  if (BADCAT.test(i.cats) || BADDESC.test(f + ' ' + i.desc)) return false;
+  if (!KEY.test(text)) return false;                       // doit se rattacher à La Mecque / Médine / aux lieux saints
+  return !must || new RegExp(must, 'i').test(text);        // et, si demandé, au lieu précis
+};
 
 // ---- lecture de la banque
 const cities = ['makkah', 'madinah'];
@@ -99,14 +108,22 @@ for (const c of cities) for (const p of banks[c].places) byId[p.id] = p;
 
 // ---- lieux principaux (fiches data.js + lieux demandés)
 const targets = [
-  ...PLACES.map((p) => ({ id: p.id, city: p.city, wp: WP_FOR_CURATED[p.id] || {}, extra: false })),
+  ...PLACES.map((p) => ({ id: p.id, city: p.city, wp: WP_FOR_CURATED[p.id] || {}, cat: WP_FOR_CURATED[p.id]?.cat, search: WP_FOR_CURATED[p.id]?.search, must: WP_FOR_CURATED[p.id]?.must, extra: false })),
   ...EXTRA.map((e) => ({ ...e, extra: true }))
 ];
 const ORDER = ['black-stone', 'maqam', 'safa-marwa', 'masaa', 'zamzam', 'hira', 'nour', 'thawr', 'jinn', 'taneem', 'mualla', 'jamarat', 'rahma', 'muzdalifah', 'mina', 'arafat', 'kaaba', 'haram',
   'green-dome', 'rawdah', 'quba', 'qiblatayn', 'ghamama', 'jumuah', 'uthman-well', 'seven-mosques', 'hejaz-station', 'uhud', 'baqi', 'nabawi'];
 targets.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
-const usedFile = new Map(), usedHash = new Map();
+const usedFile = new Map(), usedHash = new Map(), dhashes = [];
+function dhash(path) {
+  try {
+    const px = execFileSync('convert', [path, '-colorspace', 'Gray', '-resize', '9x8!', '-depth', '8', 'gray:-']);
+    let bits = []; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) bits.push(px[y * 9 + x] > px[y * 9 + x + 1] ? 1 : 0);
+    return bits;
+  } catch { return null; }
+}
+const ham = (a, b) => a.reduce((n, v, i) => n + (v !== b[i]), 0);
 await mkdir(new URL('../web/photos/', import.meta.url), { recursive: true });
 const report = { at: new Date().toISOString(), places: {}, unresolved: [], duplicatesRefused: [] };
 let seq = 0;
@@ -117,11 +134,17 @@ async function saveFile(f, owner) {
   const tmp = new URL(`../web/photos/tmp${seq++}.jpg`, import.meta.url);
   await writeFile(tmp, raw);
   try { execFileSync('convert', [tmp.pathname, '-auto-orient', '-resize', '880x880>', '-strip', '-interlace', 'Plane', '-quality', '72', tmp.pathname]); } catch { /* garde l'original */ }
-  const bytes = await readFile(tmp); await unlink(tmp); const h = createHash('sha1').update(bytes).digest('hex');
+  const bytes = await readFile(tmp), dh = dhash(tmp.pathname); await unlink(tmp);
+  const h = createHash('sha1').update(bytes).digest('hex');
   if (usedHash.has(h)) { report.duplicatesRefused.push(`${f} : contenu identique à ${usedHash.get(h)} (refusé pour ${owner})`); return null; }
+  // quasi-doublon : même prise de vue (empreinte visuelle très proche) dans le même lieu ou ailleurs
+  if (dh) {
+    const near = dhashes.find((x) => ham(x.bits, dh) <= (x.owner === owner ? 10 : 5));
+    if (near) { report.duplicatesRefused.push(`${f} : quasi-doublon de ${near.file} (${near.owner}), refusé pour ${owner}`); return null; }
+  }
   const name = 'p' + h.slice(0, 16) + '.jpg';
   await writeFile(new URL(`../web/photos/${name}`, import.meta.url), bytes);
-  usedFile.set(f, owner); usedHash.set(h, f);
+  usedFile.set(f, owner); usedHash.set(h, f); if (dh) dhashes.push({ bits: dh, owner, file: f });
   return { path: 'photos/' + name, artist: i.artist, license: i.license, page: i.page, title: f, hash: h };
 }
 
@@ -135,7 +158,7 @@ for (const t of targets) {
     if (e.coord && !inBox(t.city, e.coord)) { say(`REJET ${t.id} : ${lang}:${r.title} (${r.qid}) hors de la zone ${t.city}`); continue; }
     ent = e; qid = r.qid; rep.resolved = `${lang}:${r.title}`; break;
   }
-  if (!ent && !(t.commonsSearch || []).length) { report.unresolved.push(t.id); say(`NON RÉSOLU ${t.id}`); continue; }
+  if (!ent && !(t.commonsSearch || []).length && !(t.cat || []).length) { report.unresolved.push(t.id); say(`NON RÉSOLU ${t.id}`); continue; }
   rep.qid = qid; rep.category = ent?.cat || null;
   // 2. enregistrement du lieu (nouveaux lieux : coordonnées, textes et source viennent de Wikidata/Wikipédia)
   let rec = byId['lm-' + t.id];
@@ -152,19 +175,22 @@ for (const t of targets) {
   // 3. candidats photo, par ordre de fiabilité éditoriale
   let cand = [];
   if (ent?.p18) cand.push(ent.p18);
-  if (ent) for (const lang of ['en', 'ar', 'fr']) if (ent.titles[lang]) cand.push(...await articleImages(lang, ent.titles[lang]));
+  if (ent && !t.noArticle) for (const lang of ['en', 'ar', 'fr']) if (ent.titles[lang]) cand.push(...await articleImages(lang, ent.titles[lang]));
   cand = [...new Set(cand)];
   await fileInfo(cand);
-  let pool = cand.filter(good);
-  if (ent?.cat && pool.length < MAX_PER_PLACE) {
-    const cf = [...new Set(await categoryFiles(ent.cat))].filter((f) => !cand.includes(f));
+  let pool = cand.filter((f) => good(f, t.must));
+  const cats = [...new Set([ent?.cat, ...(t.cat || [])].filter(Boolean))];
+  for (const cname of cats) if (pool.length < MAX_PER_PLACE * 2) {
+    const cf = [...new Set(await categoryFiles(cname))].filter((f) => !cand.includes(f));
     await fileInfo(cf);
-    const extra = cf.filter(good).filter((f) => info[f].w >= 1200 && info[f].w / info[f].h >= 1.15 && info[f].w / info[f].h <= 2.4).sort((a, b) => info[b].bytes - info[a].bytes);
+    const extra = cf.filter((f) => good(f, t.must)).filter((f) => info[f].w >= 1200 && info[f].w / info[f].h >= 1.15 && info[f].w / info[f].h <= 2.4).sort((a, b) => info[b].bytes - info[a].bytes);
     pool.push(...extra);
   }
-  if (pool.length < 3 && (t.commonsSearch || []).length) {
-    for (const s of t.commonsSearch) { const sf = await searchFiles(s); await fileInfo(sf); pool.push(...sf.filter(good)); }
+  const searches = [...(t.commonsSearch || []), ...(t.search || [])];
+  if (pool.length < 4 && searches.length) {
+    for (const s of searches) { const sf = await searchFiles(s); await fileInfo(sf); pool.push(...sf.filter((f) => good(f, t.must))); }
   }
+  pool = [...new Set(pool)];
   // 4. téléchargement
   const photos = [];
   for (const f of pool) { if (photos.length >= MAX_PER_PLACE) break; const ph = await saveFile(f, t.id); if (ph) photos.push(ph); await sleep(400); }
@@ -176,6 +202,13 @@ for (const t of targets) {
   say(`${t.id} : ${rep.resolved || 'recherche Commons'} ${qid || ''} catégorie=${rep.category || '-'} → ${photos.length} photo(s)`);
 }
 
+// ---- doublons : une fiche OpenStreetMap qui porte le même Wikidata qu'un lieu principal est fusionnée dans celui-ci
+const lmQids = new Set(Object.values(report.places).map((r) => r.qid).filter(Boolean));
+for (const c of cities) {
+  const before = banks[c].places.length;
+  banks[c].places = banks[c].places.filter((p) => !(p.src === 'osm' && p.wd && lmQids.has(p.wd)));
+  if (before !== banks[c].places.length) say(`${c} : ${before - banks[c].places.length} fiche(s) OpenStreetMap fusionnée(s) avec un lieu principal (même Wikidata)`);
+}
 // ---- autres lieux (hôtels, etc.) : une photo seulement si OpenStreetMap la relie à Commons ou Wikidata
 const others = cities.flatMap((c) => banks[c].places).filter((p) => !p.id.startsWith('lm-') && (p.commons || p.wd));
 const wdEnt = await entities([...new Set(others.filter((p) => p.wd).map((p) => p.wd))]);

@@ -12,7 +12,7 @@ export const BOX = {
 export const WP_FOR_CURATED = {
   haram: { en: ['Masjid al-Haram'], ar: ['المسجد الحرام'] },
   kaaba: { en: ['Kaaba'], ar: ['الكعبة'] },
-  'safa-marwa': { en: ['Safa and Marwa'], ar: ['الصفا والمروة'] },
+  'safa-marwa': { en: ['Safa and Marwa'], ar: ['الصفا والمروة'], cat: ['Safa and Marwa', 'As-Safa', 'Mount Safa', 'Marwah'], search: ['Mount Safa Mecca', 'Mount Marwah Mecca', 'Safa Marwa Masjid al-Haram'] },
   maqam: { en: ['Maqam Ibrahim', 'Maqam-e-Ibrahim'], ar: ['مقام إبراهيم'] },
   zamzam: { en: ['Zamzam Well'], ar: ['بئر زمزم'] },
   nour: { en: ['Jabal al-Nour'], ar: ['جبل النور'] },
@@ -20,9 +20,9 @@ export const WP_FOR_CURATED = {
   mualla: { en: ['Jannat al-Mu\'alla', 'Jannat al-Mualla'], ar: ['مقبرة المعلاة'] },
   mina: { en: ['Mina, Saudi Arabia'], ar: ['منى'] },
   arafat: { en: ['Mount Arafat'], ar: ['عرفة'] },
-  muzdalifah: { en: ['Muzdalifah'], ar: ['مزدلفة'] },
+  muzdalifah: { en: ['Muzdalifah'], ar: ['مزدلفة'], cat: ['Muzdalifah'], search: ['Muzdalifah'] },
   nabawi: { en: ['Prophet\'s Mosque'], ar: ['المسجد النبوي'] },
-  rawdah: { en: ['Riyad ul Jannah', 'Rawdah Sharif'], ar: ['الروضة الشريفة'] },
+  rawdah: { en: ['Riyad ul Jannah', 'Rawdah Sharif'], ar: ['الروضة الشريفة'], cat: ['Riyad ul Jannah', 'Rawdah (Medina)'], search: ['Rawdah Prophet\'s Mosque', 'Riyad ul Jannah'], must: 'rawd|riyad|jannah|روضة' },
   quba: { en: ['Quba Mosque'], ar: ['مسجد قباء'] },
   qiblatayn: { en: ['Masjid al-Qiblatayn'], ar: ['مسجد القبلتين'] },
   ghamama: { en: ['Mosque of Al-Ghamama'], ar: ['مسجد الغمامة'] },
@@ -33,15 +33,15 @@ export const WP_FOR_CURATED = {
 const L = (ar, fr, en) => ({ ar, fr, en });
 export const EXTRA = [
   { id: 'black-stone', city: 'makkah', kind: 'religious', name: L('الحجر الأسود', 'La Pierre noire', 'The Black Stone'), wp: { en: ['Black Stone'], ar: ['الحجر الأسود'] } },
-  { id: 'masaa', city: 'makkah', kind: 'religious', name: L('المسعى', 'Al-Mas\'a (couloir du Sa\'i)', 'Al-Mas\'a (Sa\'i gallery)'), wp: { en: ['Sa\'i (Islam)', 'Sa\'i'], ar: ['المسعى', 'السعي'] }, commonsSearch: ['Masa Masjid al-Haram', 'Mas\'a Mecca Sa\'i gallery'] },
+  { id: 'masaa', city: 'makkah', kind: 'religious', name: L('المسعى', 'Al-Mas\'a (couloir du Sa\'i)', 'Al-Mas\'a (Sa\'i gallery)'), wp: { en: ['Sa\'i (Islam)', 'Sa\'i'], ar: ['المسعى', 'السعي'] }, noArticle: true, cat: ['Al-Mas\'a', 'Sa\'i', 'Masa (Mecca)'], commonsSearch: ['Masa Masjid al-Haram', 'Sai Safa Marwa gallery Mecca', 'Mas\'a Mecca Sa\'i gallery'], must: 'mas.?a|sa.?[iy]|sa.?ee|safa|marwa|صفا|مسعى|سعي' },
   { id: 'hira', city: 'makkah', kind: 'historical', name: L('غار حراء', 'Grotte de Hira', 'Cave of Hira'), wp: { en: ['Cave of Hira'], ar: ['غار حراء'] } },
   { id: 'jinn', city: 'makkah', kind: 'religious', name: L('مسجد الجن', 'Mosquée al-Jinn', 'Masjid al-Jinn'), wp: { en: ['Masjid al-Jinn', 'Al-Jinn Mosque'], ar: ['مسجد الجن'] } },
   { id: 'taneem', city: 'makkah', kind: 'religious', name: L('مسجد التنعيم (مسجد عائشة)', 'Mosquée at-Tan\'im (Aïcha)', 'Masjid at-Tan\'im (Aisha)'), wp: { en: ['Masjid Aisha', 'Masjid al-Tan\'im'], ar: ['مسجد التنعيم', 'مسجد عائشة'] } },
-  { id: 'rahma', city: 'makkah', kind: 'holy', name: L('جبل الرحمة', 'Jabal ar-Rahma (mont de la Miséricorde)', 'Jabal al-Rahma (Mount of Mercy)'), wp: { en: ['Jabal Rahmah', 'Jabal al-Rahmah'], ar: ['جبل الرحمة'] }, commonsSearch: ['Jabal Rahmah Arafat'] },
+  { id: 'rahma', city: 'makkah', kind: 'holy', name: L('جبل الرحمة', 'Jabal ar-Rahma (mont de la Miséricorde)', 'Jabal al-Rahma (Mount of Mercy)'), wp: { en: ['Jabal Rahmah', 'Jabal al-Rahmah'], ar: ['جبل الرحمة'] }, commonsSearch: ['Jabal Rahmah Arafat'], must: 'rahma|rahmah|mercy|arafa|عرف|رحمة' },
   { id: 'jamarat', city: 'makkah', kind: 'holy', name: L('جسر الجمرات', 'Pont de Jamarat', 'Jamarat Bridge'), wp: { en: ['Jamarat Bridge', 'Jamarat'], ar: ['جسر الجمرات', 'الجمرات'] } },
   { id: 'green-dome', city: 'madinah', kind: 'religious', name: L('القبة الخضراء', 'Le Dôme vert', 'The Green Dome'), wp: { en: ['Green Dome'], ar: ['القبة الخضراء'] } },
   { id: 'jumuah', city: 'madinah', kind: 'religious', name: L('مسجد الجمعة', 'Mosquée al-Jumu\'a', 'Masjid al-Jumu\'ah'), wp: { en: ['Masjid al-Jumu\'ah', 'Masjid al-Jumuah', 'Friday Mosque (Medina)'], ar: ['مسجد الجمعة'] } },
-  { id: 'uthman-well', city: 'madinah', kind: 'historical', name: L('بئر عثمان (بئر رومة)', 'Puits d\'Uthman (Rûma)', 'Well of Uthman (Rumah)'), wp: { en: ['Well of Rumah', 'Rumah Well', 'Bir Uthman'], ar: ['بئر رومة', 'بئر عثمان'] } },
+  { id: 'uthman-well', city: 'madinah', kind: 'historical', name: L('بئر عثمان (بئر رومة)', 'Puits d\'Uthman (Rûma)', 'Well of Uthman (Rumah)'), wp: { en: ['Well of Rumah', 'Rumah Well', 'Bir Uthman'], ar: ['بئر رومة', 'بئر عثمان'] }, cat: ['Well of Rumah', 'Bir Rumah', 'Rumah well'], commonsSearch: ['Bir Rumah Medina', 'Well of Uthman Medina'], must: 'ruma|uthman|othman|عثمان|رومة' },
   { id: 'seven-mosques', city: 'madinah', kind: 'historical', name: L('المساجد السبعة (موقع غزوة الخندق)', 'Les Sept Mosquées (site de la bataille du Fossé)', 'Seven Mosques (Battle of the Trench site)'), wp: { en: ['Seven Mosques'], ar: ['المساجد السبعة'] } },
-  { id: 'hejaz-station', city: 'madinah', kind: 'historical', name: L('محطة الحجاز التاريخية', 'Gare historique du Hedjaz', 'Hejaz Railway Station'), wp: { en: ['Hejaz Railway Museum', 'Medina railway station', 'Hejaz railway station'], ar: ['محطة سكة حديد الحجاز بالمدينة المنورة', 'محطة الحجاز'] } }
+  { id: 'hejaz-station', city: 'madinah', kind: 'historical', name: L('محطة الحجاز التاريخية', 'Gare historique du Hedjaz', 'Hejaz Railway Station'), wp: { en: ['Hejaz Railway Museum', 'Medina railway station', 'Hejaz railway station'], ar: ['محطة سكة حديد الحجاز بالمدينة المنورة', 'محطة الحجاز'] }, cat: ['Hejaz Railway Museum', 'Medina railway station', 'Hejaz railway station (Medina)'], commonsSearch: ['Hejaz Railway Museum Medina'], must: 'hejaz|hijaz|railway|station|حجاز' }
 ];
