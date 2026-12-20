@@ -1,52 +1,63 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compactElement, distanceM, priceClass, overpassQuery, parseElements, filterResults, safeUrl, esc, CATEGORIES } from '../web/lib.js';
+import { readFileSync } from 'node:fs';
+import { distanceM, priceClass, safeUrl, esc, CATEGORIES, normalize, classify, toRecord, filterPlaces, FREE_LICENSE } from '../web/lib.js';
 import { PLACES, GUIDE } from '../web/data.js';
 import { STR } from '../web/i18n.js';
+import { CATS, ICONS } from '../web/ui.js';
 
-test('distance Haram - Arafat : environ 18 km à vol d’oiseau', () => {
+test('distance Haram - Arafat : environ 18 km', () => {
   const d = distanceM([21.4225, 39.82611], [21.35472, 39.98389]);
   assert.ok(d > 16000 && d < 20000, String(d));
 });
-test('les catégories de prix ne se confondent pas', () => {
-  assert.equal(priceClass({ fee: 'no' }), 'free');
-  assert.equal(priceClass({ fee: 'yes' }), 'paid');
-  assert.equal(priceClass({ fee: 'donation' }), 'conditional');
-  assert.equal(priceClass({ fee: 'no', access: 'customers' }), 'conditional');
-  assert.equal(priceClass({}), 'unknown');
+test('prix', () => {
+  assert.equal(priceClass({ fee: 'no' }), 'free'); assert.equal(priceClass({ fee: 'yes' }), 'paid');
+  assert.equal(priceClass({ fee: 'no', access: 'customers' }), 'conditional'); assert.equal(priceClass({}), 'unknown');
 });
-test('requête Overpass pour chaque catégorie', () => {
-  for (const c of Object.keys(CATEGORIES)) assert.match(overpassQuery(c, [21, 39], 500), /around:500,21,39/);
+test('normalisation arabe : voyelles, tatweel, variantes', () => {
+  assert.equal(normalize('مَسْجِد'), normalize('مسجد')); assert.equal(normalize('مدينة'), normalize('مدينه')); assert.equal(normalize('Médine'), 'medine');
 });
-test('lecture et filtres des résultats', () => {
-  const list = parseElements({ elements: [
-    { type: 'node', id: 2, lat: 21.43, lon: 39.83, tags: { name: 'B', fee: 'yes', stars: '4', website: 'javascript:alert(1)' } },
-    { type: 'way', id: 1, center: { lat: 21.4226, lon: 39.8262 }, tags: { name: 'A', fee: 'no', wheelchair: 'yes' } },
-    { type: 'relation', id: 3, tags: {} }
-  ] }, [21.4225, 39.82611], 'fr');
-  assert.deepEqual(list.map((x) => x.name), ['A', 'B']);
-  assert.equal(list[1].website, null);
-  assert.equal(filterResults(list, { price: 'free' }).length, 1);
-  assert.equal(filterResults(list, { stars: '4' })[0].name, 'B');
-  assert.equal(filterResults(list, { wheelchair: true })[0].name, 'A');
+test('classification OSM vers catégories', () => {
+  assert.equal(classify({ tourism: 'hotel' }), 'hotels'); assert.equal(classify({ amenity: 'pharmacy' }), 'pharmacy');
+  assert.equal(classify({ amenity: 'toilets' }), 'toilets'); assert.equal(classify({ amenity: 'place_of_worship', religion: 'muslim' }), 'mosques');
+  assert.equal(classify({ note: 'x' }), null);
 });
-test('liens et échappement', () => {
-  assert.equal(safeUrl('example.com'), 'https://example.com/');
-  assert.equal(safeUrl('javascript:alert(1)'), null);
-  assert.equal(esc('<a "b">'), '&lt;a &quot;b&quot;&gt;');
+test('toRecord : rien d’inventé, non vérifié, pas de nom = rejeté sauf toilettes', () => {
+  const r = toRecord({ type: 'node', id: 5, lat: 21.42251234567, lon: 39.8262, tags: { tourism: 'hotel', name: 'H', stars: '4', website: 'javascript:x' } });
+  assert.equal(r.id, 'osm-n5'); assert.equal(r.verified, false); assert.equal(r.stars, 4); assert.equal(r.web, undefined); assert.equal(r.lat, 21.422512);
+  assert.equal(r.phone, undefined);
+  assert.equal(toRecord({ type: 'node', id: 6, lat: 21.4, lon: 39.8, tags: { tourism: 'hotel' } }), null);
+  assert.ok(toRecord({ type: 'node', id: 7, lat: 21.4, lon: 39.8, tags: { amenity: 'toilets' } }));
+  assert.equal(toRecord({ type: 'relation', id: 8, tags: { amenity: 'toilets' } }), null);
 });
-test('chaque texte existe en trois langues', () => {
+test('filtres de la banque', () => {
+  const L = [{ name: { ar: 'فندق الحرم' }, stars: 4, price: 'paid', sector: 'A' }, { name: { fr: 'Hôtel B' }, stars: 3, wheelchair: 'yes', wifi: true }];
+  assert.equal(filterPlaces(L, { q: 'حرم' }).length, 1); assert.equal(filterPlaces(L, { q: 'hotel' }).length, 1);
+  assert.equal(filterPlaces(L, { stars: '4' }).length, 1); assert.equal(filterPlaces(L, { wheelchair: true }).length, 1); assert.equal(filterPlaces(L, { sector: 'A' }).length, 1);
+});
+test('licences de photos : seules les licences libres', () => {
+  for (const l of ['CC BY-SA 4.0', 'CC BY 2.0', 'CC0', 'Public domain']) assert.ok(FREE_LICENSE.test(l), l);
+  for (const l of ['CC BY-NC 4.0', 'CC BY-ND 2.0', 'All rights reserved', 'Fair use']) assert.ok(!FREE_LICENSE.test(l), l);
+});
+test('liens et échappement', () => { assert.equal(safeUrl('javascript:alert(1)'), null); assert.equal(esc('<a>'), '&lt;a&gt;'); });
+test('textes en trois langues, icônes pour chaque catégorie', () => {
   for (const [k, v] of Object.entries(STR)) for (const l of ['fr', 'ar', 'en']) assert.ok(v[l], k + ' ' + l);
-  for (const p of PLACES) for (const l of ['fr', 'ar', 'en']) assert.ok(p.text[l].name && p.text[l].desc, p.id);
+  for (const c of CATS) { assert.ok(STR[c], c); assert.ok(ICONS[c], c); }
+  for (const c of Object.keys(CATEGORIES)) assert.ok(CATS.includes(c), c);
   for (const s of GUIDE) for (const l of ['fr', 'ar', 'en']) assert.ok(s[l].desc, s.id);
 });
-test('chaque lieu a une source et des coordonnées plausibles ou aucune', () => {
-  for (const p of PLACES) {
-    assert.match(p.source.url, /^https:\/\//);
-    if (p.coord) assert.ok(p.coord[0] > 21 && p.coord[0] < 25 && p.coord[1] > 39 && p.coord[1] < 41, p.id);
+test('banque embarquée : format, coordonnées plausibles, aucun avis ni photo inventés', () => {
+  for (const c of ['makkah', 'madinah']) {
+    const b = JSON.parse(readFileSync(new URL(`../web/bank/${c}.json`, import.meta.url)));
+    assert.ok(Array.isArray(b.places) && b.places.length > 0, c);
+    const ids = new Set();
+    for (const p of b.places) {
+      assert.ok(!ids.has(p.id), 'doublon ' + p.id); ids.add(p.id);
+      assert.ok(p.name.ar || p.name.fr || p.name.en || p.name.x || ['toilets', 'water', 'transport'].includes(p.cat), p.id);
+      if (p.lat != null) assert.ok(p.lat > 21 && p.lat < 25 && p.lon > 39 && p.lon < 41, p.id);
+      if (p.photo) assert.ok(p.credit?.license && FREE_LICENSE.test(p.credit.license), 'photo sans licence libre ' + p.id);
+      assert.equal(p.reviews, undefined);
+    }
   }
-});
-test('la banque embarquée ne garde que les étiquettes utiles', () => {
-  const c = compactElement({ type: 'node', id: 1, lat: 21.4225001234, lon: 39.82611999, tags: { name: 'A', fee: 'no', note: 'inutile', 'source:x': 'y' } });
-  assert.deepEqual(c, { type: 'node', id: 1, tags: { name: 'A', fee: 'no' }, lat: 21.4225, lon: 39.82612 });
+  assert.equal(PLACES.length, 18);
 });

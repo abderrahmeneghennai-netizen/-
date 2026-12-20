@@ -1,60 +1,94 @@
 package dz.rafiq.haramain;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.webkit.GeolocationPermissions;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.view.Window;
-import android.view.WindowManager;
-import android.content.Intent;
-import android.net.Uri;
+import java.io.IOException;
+import java.io.InputStream;
 
 public class MainActivity extends Activity {
+  private static final String HOST = "appassets.androidplatform.net";
   private WebView web;
+  private GeolocationPermissions.Callback geoCb;
+  private String geoOrigin;
 
-  @Override public void onCreate(Bundle state) {
-    super.onCreate(state);
-    requestWindowFeature(Window.FEATURE_NO_TITLE);
-    getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
-
+  @Override protected void onCreate(Bundle b) {
+    super.onCreate(b);
+    getWindow().setStatusBarColor(Color.parseColor("#081426"));
     web = new WebView(this);
-    web.setBackgroundColor(0xFF081426);
-
+    web.setBackgroundColor(Color.parseColor("#081426"));
+    setContentView(web);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
     s.setDomStorageEnabled(true);
-    s.setDatabaseEnabled(true);
-    s.setAllowFileAccess(true);
-    s.setAllowContentAccess(true);
-    // ES modules (app.js imports data.js and i18n.js) need local-file access in WebView.
-    s.setAllowFileAccessFromFileURLs(true);
-    s.setAllowUniversalAccessFromFileURLs(true);
-    s.setJavaScriptCanOpenWindowsAutomatically(false);
-
+    s.setGeolocationEnabled(true);
+    s.setAllowFileAccess(false);
+    s.setAllowContentAccess(false);
+    web.addJavascriptInterface(new Object() {
+      @JavascriptInterface public void share(String text) {
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(i, null));
+      }
+    }, "AndroidShare");
     web.setWebViewClient(new WebViewClient() {
-      @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
-        if (url.startsWith("https://") || url.startsWith("http://")) {
-          if (url.contains("tiles.openfreemap.org") || url.contains("overpass-api.de")
-              || url.contains("overpass.private.coffee") || url.contains("overpass.kumi.systems")) return false;
-          try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) {}
-          return true;
+      @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+        Uri u = r.getUrl();
+        if (!HOST.equals(u.getHost())) return null;
+        String path = u.getPath();
+        if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
+        try {
+          InputStream in = getAssets().open("web" + path);
+          return new WebResourceResponse(mime(path), "UTF-8", in);
+        } catch (IOException e) {
+          return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
         }
-        return false;
+      }
+      @SuppressWarnings("deprecation")
+      @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
+        Uri u = Uri.parse(url);
+        if (HOST.equals(u.getHost())) return false;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) {}
+        return true;
       }
     });
-    web.setWebChromeClient(new WebChromeClient());
-    setContentView(web);
-    web.loadUrl("file:///android_asset/web/index.html");
+    web.setWebChromeClient(new WebChromeClient() {
+      @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+        if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+          geoCb = cb; geoOrigin = origin;
+          requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+        } else cb.invoke(origin, true, false);
+      }
+    });
+    web.loadUrl("https://" + HOST + "/index.html");
   }
 
-  @Override public void onBackPressed() {
-    if (web != null && web.canGoBack()) web.goBack(); else super.onBackPressed();
+  @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
+    if (geoCb != null) { geoCb.invoke(geoOrigin, g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED, false); geoCb = null; }
   }
 
-  @Override protected void onDestroy() {
-    if (web != null) { web.destroy(); web = null; }
-    super.onDestroy();
+  @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
+
+  private static String mime(String p) {
+    if (p.endsWith(".html")) return "text/html";
+    if (p.endsWith(".js")) return "text/javascript";
+    if (p.endsWith(".css")) return "text/css";
+    if (p.endsWith(".svg")) return "image/svg+xml";
+    if (p.endsWith(".webmanifest")) return "application/manifest+json";
+    return "application/octet-stream";
   }
 }

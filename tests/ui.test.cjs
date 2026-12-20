@@ -1,66 +1,57 @@
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const assert = require('node:assert/strict');
+const MOCK = { at: '2026-12-20', places: [
+  { id: 'osm-n1', cat: 'hotels', sub: 'hotel', name: { ar: 'فندق تجريبي', fr: 'Hôtel Test', x: 'Hôtel Test' }, lat: 24.4690, lon: 39.6115, stars: 4, price: 'paid', sector: 'Markaziyah', wifi: true, src: 'osm', verified: false },
+  { id: 'osm-n2', cat: 'hotels', sub: 'hotel', name: { fr: 'Hôtel Lointain' }, lat: 24.50, lon: 39.65, stars: 2, src: 'osm', verified: false },
+  { id: 'osm-n3', cat: 'toilets', sub: 'toilets', name: {}, lat: 24.4685, lon: 39.6110, src: 'osm', verified: false },
+  { id: 'lm-nabawi', cat: 'landmarks', sub: 'religious', name: { ar: 'المسجد النبوي', fr: 'Mosquée du Prophète', en: 'Prophet’s Mosque' }, desc: { fr: 'desc', ar: 'وصف', en: 'desc' }, lat: 24.46833, lon: 39.61083, src: 'curated', verified: true, source: { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Prophet%27s_Mosque' }, consulted: '2026-12-17', photo: 'photos/none.jpg', credit: { artist: 'Test', license: 'CC BY-SA 4.0' } }
+] };
 (async () => {
   const srv = spawn('node', ['scripts/serve.js'], { env: { ...process.env, PORT: '8099' }, stdio: 'ignore' });
   await new Promise((r) => setTimeout(r, 800));
   const b = await chromium.launch();
-  const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, geolocation: { latitude: 21.4230, longitude: 39.8270 }, permissions: ['geolocation'], serviceWorkers: 'block' });
-  const p = await ctx.newPage();
-  const errors = []; p.on('pageerror', (e) => errors.push(e.message));
-  await p.route('**/overpass-api.de/**', (r) => r.fulfill({ json: { elements: [
-    { type: 'node', id: 1, lat: 21.4228, lon: 39.8265, tags: { amenity: 'drinking_water', fee: 'no', name: 'Zamzam test' } },
-    { type: 'node', id: 2, lat: 21.4240, lon: 39.8280, tags: { amenity: 'drinking_water', fee: 'yes' } } ] } }));
-  await p.route('**/tiles.openfreemap.org/**', (r) => r.abort());
   const results = [];
   const ok = (name, fn) => fn().then(() => results.push('OK   ' + name), (e) => results.push('FAIL ' + name + ' : ' + e.message.split('\n')[0]));
+  const urls = [];
+  // ---- 1) Fonctionnalités avec une banque factice
+  const ctx = await b.newContext({ viewport: { width: 390, height: 800 }, geolocation: { latitude: 24.4690, longitude: 39.6115 }, permissions: ['geolocation'], serviceWorkers: 'block' });
+  const p = await ctx.newPage(); const errors = []; p.on('pageerror', (e) => errors.push(e.message));
+  p.on('request', (r) => { if (!r.url().startsWith('http://localhost')) urls.push(r.url()); });
+  await p.route('**/bank/madinah.json', (r) => r.fulfill({ json: MOCK }));
   await p.goto('http://localhost:8099/');
-  await ok('ouverture par défaut en arabe', async () => { assert.equal(await p.getAttribute('html', 'dir'), 'rtl'); assert.match(await p.locator('h1').innerText(), /رفيق/); });
-  await p.selectOption('#lang', 'fr');
-  await ok('accueil FR', async () => assert.equal(await p.locator('h1').innerText(), 'Rafiq Al Haramain'));
-  await ok('arabe : dir=rtl', async () => { await p.selectOption('#lang', 'ar'); assert.equal(await p.getAttribute('html', 'dir'), 'rtl'); assert.match(await p.locator('h1').innerText(), /رفيق/); });
-  await ok('anglais : dir=ltr', async () => { await p.selectOption('#lang', 'en'); assert.equal(await p.getAttribute('html', 'dir'), 'ltr'); });
-  await p.selectOption('#lang', 'fr');
-  await ok('mode nuit', async () => { await p.click('#theme'); assert.equal(await p.getAttribute('html', 'data-theme'), 'dark'); });
-  await ok('lieux Mecque : 11 fiches', async () => { await p.click('[data-tab=places]'); assert.equal(await p.locator('#list .card').count(), 11); });
-  await ok('lieux Médine : 7 fiches', async () => { await p.click('[data-act=city][data-id=madinah]'); assert.equal(await p.locator('#list .card').count(), 7); });
-  await ok('recherche par nom', async () => { await p.fill('#q', 'quba'); assert.equal(await p.locator('#list .card').count(), 1); await p.fill('#q', ''); });
-  await ok('favori conservé après rechargement', async () => { await p.click('#p-quba [data-act=fav]'); await p.reload(); await p.click('[data-tab=plan]'); assert.equal(await p.locator('.card h3').count(), 1); });
-  await ok('ajout au programme', async () => { await p.click('[data-tab=places]'); await p.click('[data-act=city][data-id=madinah]'); await p.click('#p-quba [data-act=plan-add]'); await p.fill('#editor [name=date]', '2027-02-10'); await p.click('#editor [value=save]'); await p.click('[data-tab=plan]'); assert.ok(await p.locator('.day').count() >= 1); });
-  await ok('lieu sans coordonnées : aucun bouton carte', async () => { await p.click('[data-tab=places]'); await p.click('[data-act=city][data-id=makkah]'); assert.equal(await p.locator('#p-mina [data-act=show]').count(), 0); assert.equal(await p.locator('#p-mina .warn').count(), 1); });
-  await ok('autour de moi (GPS) + filtre gratuit', async () => { await p.click('[data-tab=around]'); await p.selectOption('[name=from]', 'me'); await p.click('#around button[type=submit]'); await p.waitForSelector('#found .card'); assert.equal(await p.locator('#found .card').count(), 2); await p.selectOption('[data-f=price]', 'free'); assert.equal(await p.locator('#found .card').count(), 1); });
-  await ok('panne réseau : message d’erreur', async () => { await p.unroute('**/overpass-api.de/**'); await p.route('**/overpass-api.de/**', (r) => r.abort()); await p.selectOption('[name=from]', 'mosque'); await p.selectOption('[name=cat]', 'toilets'); await p.click('#around button[type=submit]'); await p.waitForSelector('#results .warn'); assert.match(await p.locator('#results').innerText(), /impossible/); });
-  await ok('pack hors connexion : téléchargement puis recherche sans réseau', async () => {
-    await p.unroute('**/overpass-api.de/**');
-    await p.route('**/overpass-api.de/**', (r) => r.abort());
-    await p.route('**/overpass.private.coffee/**', (r) => r.fulfill({ json: { elements: [
-      { type: 'node', id: 7, lat: 21.4230, lon: 39.8270, tags: { tourism: 'hotel', name: 'Hotel pack', stars: '3', 'addr:suburb': 'Ajyad' } },
-      { type: 'node', id: 8, lat: 21.4600, lon: 39.8500, tags: { tourism: 'hotel', name: 'Hotel loin', 'addr:suburb': 'Shisha' } } ] } }));
-    await p.click('[data-tab=around]'); await p.click('#packbtn');
-    await p.waitForFunction(() => /enregistré/.test(document.querySelector('#packmsg').textContent), null, { timeout: 15000 });
-    await p.unroute('**/overpass-api.de/**'); await p.route('**/overpass-api.de/**', (r) => r.abort());
-    await p.selectOption('[name=cat]', 'lodging'); await p.selectOption('[name=from]', 'mosque'); await p.selectOption('[name=radius]', '1000');
-    await p.click('#around button[type=submit]'); await p.waitForSelector('#found .card');
-    assert.equal(await p.locator('#found .card').count(), 1);
-    assert.match(await p.locator('#results').innerText(), /pack hors connexion/);
-    await p.selectOption('[name=radius]', '5000'); await p.click('#around button[type=submit]'); await p.waitForSelector('#found .card');
-    assert.equal(await p.locator('#found .card').count(), 2);
-    await p.selectOption('[data-f=sector]', 'Shisha'); assert.equal(await p.locator('#found .card').count(), 1);
-  });
-  await ok('banque embarquée : résultats sans aucun téléchargement', async () => {
-    await p.route('**/bank/madinah.json', (r) => r.fulfill({ json: { at: 1766000000000, data: { food: [
-      { type: 'node', id: 41, lat: 24.4690, lon: 39.6120, tags: { amenity: 'restaurant', name: 'Resto banque', 'addr:suburb': 'Markaziyah' } } ] } } }));
-    await p.click('[data-tab=around]'); await p.click('[data-act=city][data-id=madinah]');
-    await p.selectOption('[name=cat]', 'food'); await p.selectOption('[name=from]', 'mosque'); await p.selectOption('[name=radius]', '1000');
-    await p.click('#around button[type=submit]'); await p.waitForSelector('#found .card');
-    assert.equal(await p.locator('#found .card h3').innerText(), 'Resto banque');
-  });
-  await ok('guide Omra : 7 étapes + case cochée', async () => { await p.click('[data-tab=guide]'); assert.equal(await p.locator('.steps > li').count(), 7); await p.check('[data-step=tawaf]'); assert.ok(await p.locator('li.is-done').count() === 1); });
-  await ok('carte : conteneur présent', async () => { await p.click('[data-tab=map]'); assert.equal(await p.locator('#map').count(), 1); });
-  await ok('pas de défilement horizontal', async () => { for (const t of ['home', 'places', 'guide', 'plan']) { await p.click(`[data-tab=${t}]`); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), t); } });
+  await p.waitForSelector('.dest');
+  await ok('ouverture en arabe, RTL, deux grandes destinations', async () => { assert.equal(await p.getAttribute('html', 'dir'), 'rtl'); assert.equal(await p.locator('.dest').count(), 2); assert.match(await p.locator('.dest').first().innerText(), /مكة المكرمة/); });
+  await ok('français', async () => { await p.selectOption('#lang', 'fr'); assert.match(await p.locator('.dest').nth(1).innerText(), /Médine/); assert.equal(await p.getAttribute('html', 'dir'), 'ltr'); });
+  await ok('mode jour/nuit', async () => { const before = await p.getAttribute('html', 'data-theme'); await p.click('#theme'); assert.notEqual(await p.getAttribute('html', 'data-theme'), before); });
+  await ok('Médine : grille de 11 catégories avec compteurs', async () => { await p.click('.dest >> nth=1'); await p.waitForSelector('.cat'); assert.equal(await p.locator('.cat').count(), 11); assert.match(await p.locator('a.cat[href$="hotels"]').innerText(), /2/); });
+  await ok('liste hôtels triée par distance (depuis la position GPS)', async () => { await p.click('a.cat[href$="hotels"]'); await p.waitForSelector('.pcard'); await p.click('[data-act=locate]'); await p.waitForSelector('.chip:has-text("✓")'); const first = await p.locator('.pcard h3').first().innerText(); assert.equal(first, 'Hôtel Test'); assert.match(await p.locator('.pcard .meta').nth(1).innerText(), /m/); });
+  await ok('recherche arabe normalisée', async () => { await p.fill('#q', 'فندق'); await p.waitForFunction(() => document.querySelectorAll('.pcard').length === 1); await p.fill('#q', ''); await p.waitForFunction(() => document.querySelectorAll('.pcard').length === 2); });
+  await ok('filtre étoiles', async () => { await p.waitForSelector('details.filters');  await p.evaluate(() => { document.querySelector('details').open = true; }); await p.selectOption('[data-f=stars]', '4'); assert.equal(await p.locator('.pcard').count(), 1); await p.evaluate(() => { document.querySelector('details').open = true; }); await p.selectOption('[data-f=stars]', ''); });
+  await ok('fiche : coordonnées GPS, source, avertissement non vérifié', async () => { await p.click('.pcard >> nth=0'); await p.waitForSelector('code'); assert.match(await p.locator('code').innerText(), /24\.469000, 39\.611500/); assert.ok(await p.locator('.warn').count() >= 1); });
+  await ok('favori conservé après rechargement', async () => { await p.click('[data-act=fav]'); await p.reload(); await p.waitForSelector('.dest, .top'); await p.click('nav [data-tab=favs]'); await p.waitForSelector('nav [data-tab=favs].on'); const n = await p.locator('.pcard').count(); assert.equal(n, 1, 'favs=' + n + ' ' + (await p.evaluate(() => localStorage.getItem('rafiq.favs'))) + ' ' + p.url()); });
+  await ok('avis local : enregistré, moyenne, étiqueté “sur cet appareil”', async () => { await p.click('.pcard'); await p.waitForSelector('form[data-review]'); await p.click('.rate label:nth-child(4)'); await p.fill('[name=text]', 'Très bien'); await p.click('form[data-review] button'); const t = await p.locator('main').innerText(); assert.match(t, /Très bien/); assert.match(t, /appareil/); });
+  await ok('lieu documenté avec photo + crédit de licence', async () => { await p.goto('http://localhost:8099/#place/lm-nabawi'); await p.waitForSelector('img.photo'); assert.match(await p.locator('main').innerText(), /CC BY-SA 4\.0/); assert.match(await p.locator('.badge').innerText(), /Documenté/); });
+  await ok('lieu sans photo : repère de catégorie, aucune image inventée', async () => { await p.goto('http://localhost:8099/#place/osm-n1'); await p.waitForSelector('.photo.ph'); assert.equal(await p.locator('img.photo').count(), 0); });
+  await ok('ajout au programme', async () => { await p.click('[data-act=plan-add]'); await p.fill('#editor [name=date]', '2027-02-10'); await p.click('#editor [value=save]'); await p.click('nav [data-tab=plan]'); await p.waitForSelector('nav [data-tab=plan].on'); assert.ok(await p.locator('.day').count() >= 1, (await p.locator('main').innerText()).replace(/\n/g, '|') + (await p.evaluate(() => localStorage.getItem('rafiq.plan')))); });
+  await ok('plan hors ligne : canevas dessiné et fiche ouverte au toucher', async () => {
+    await p.click('nav [data-tab=map]'); await p.waitForSelector('#plan'); await p.click('[data-act=mapcity][data-id=madinah]'); await p.click('[data-act=locate]'); await p.waitForTimeout(800);
+    const px = await p.evaluate(() => { const c = document.getElementById('plan'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] > 160 && d[i + 2] < 140) n++; return n; });
+    assert.ok(px > 50, 'repères dorés absents');
+    });
+  // ---- 2) Mode avion avec la vraie banque embarquée
+  const ctx2 = await b.newContext({ viewport: { width: 390, height: 800 } });
+  const q = await ctx2.newPage(); const urls2 = []; q.on('request', (r) => { if (!r.url().startsWith('http://localhost')) urls2.push(r.url()); }); q.on('pageerror', (e) => errors.push(e.message));
+  await q.goto('http://localhost:8099/'); await q.waitForSelector('.dest');
+  await q.evaluate(() => navigator.serviceWorker.ready); await q.waitForTimeout(1500);
+  await ctx2.setOffline(true);
+  await ok('MODE AVION : rechargement, accueil et lieux de la banque', async () => { await q.reload(); await q.waitForSelector('.dest'); assert.match(await q.locator('.dest').first().innerText(), /[\d٠-٩]+/); await q.click('.dest >> nth=0'); await q.click('a.cat[href$="landmarks"]'); await q.waitForSelector('.pcard'); const n = await q.locator('.pcard').count(); assert.ok(n >= 10, 'n=' + n + ' ' + q.url()); });
+  await ok('MODE AVION : recherche, fiche, coordonnées', async () => { await q.fill('#q', 'kaaba'); await q.waitForTimeout(500); if (!(await q.locator('.pcard').count())) await q.fill('#q', 'الكعبة'); await q.waitForFunction(() => document.querySelectorAll('.pcard').length >= 1); await q.click('.pcard >> nth=0'); assert.match(await q.locator('code').innerText(), /^\d+\.\d+, \d+\.\d+$/); });
+  await ok('MODE AVION : guide Omra', async () => { await q.click('nav [data-tab=guide]'); await q.waitForSelector('.steps li'); const n = await q.locator('.steps li').count(); assert.ok(n >= 7, 'n=' + n + (await q.locator('main').innerText()).slice(0,200)); });
+  await ok('MODE AVION : plan hors ligne', async () => { await q.click('nav [data-tab=map]'); await q.waitForSelector('#plan'); });
+  await ok('aucune requête externe après installation (banque réelle)', async () => assert.deepEqual(urls2, []));
+  await ok('aucune requête externe (banque factice)', async () => assert.deepEqual(urls.filter((u) => !u.startsWith('data:')), []));
   await ok('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
-  await p.selectOption('#lang', 'ar'); await p.click('[data-tab=places]'); await p.screenshot({ path: '/tmp/claude-0/shot-ar.png' });
-  await p.selectOption('#lang', 'fr'); await p.click('[data-tab=guide]'); await p.screenshot({ path: '/tmp/claude-0/shot-guide.png' });
   console.log(results.join('\n')); await b.close(); srv.kill();
   process.exit(results.some((r) => r.startsWith('FAIL')) ? 1 : 0);
 })();

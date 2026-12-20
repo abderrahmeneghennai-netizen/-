@@ -1,298 +1,286 @@
-import { PLACES, MOSQUES, GUIDE, GUIDE_SOURCES, OFFICIAL, CONSULTED } from './data.js';
+import { MOSQUES, GUIDE, GUIDE_SOURCES, OFFICIAL, CONSULTED } from './data.js';
 import { STR } from './i18n.js';
-import { CATEGORIES, parseElements, filterResults, distanceM, esc } from './lib.js';
-
-const STYLE = 'https://tiles.openfreemap.org/styles/liberty';
+import { ICONS, CATS } from './ui.js';
+import { distanceM, filterPlaces, normalize, esc, safeUrl } from './lib.js';
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('rafiq.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem('rafiq.' + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } }
+  set(k, v) { try { localStorage.setItem('rafiq.' + k, JSON.stringify(v)); } catch { /* indisponible */ } }
 };
 const S = {
   lang: store.get('lang', 'ar'),
-  theme: store.get('theme', matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-  favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []),
-  city: 'makkah', kind: '', q: '',
-  around: { cat: 'water', radius: 1000, from: 'mosque', filters: {}, results: null, savedAt: null, center: null, error: '', loading: false },
-  focus: null, editing: null
+  theme: store.get('theme', 'dark'),
+  favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []), reviews: store.get('reviews', {}),
+  bank: {}, pos: null, posMsg: '', editing: null,
+  f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', n: 40 },
+  mapCat: 'all', mapZoom: 1000, mapHits: []
 };
-
+const $ = (s, r = document) => r.querySelector(s);
 const t = (k) => STR[k]?.[S.lang] ?? k;
-const $ = (s) => document.querySelector(s);
-const view = $('#view');
-const place = (id) => PLACES.find((p) => p.id === id);
-const fmtDist = (m) => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
-const opt = (v, label, cur) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${label}</option>`;
-const ext = (url, label, cls = 'btn') => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
-const routeUrl = (c) => `https://www.openstreetmap.org/directions?engine=fossgis_osrm_foot&route=%3B${c[0]}%2C${c[1]}#map=16/${c[0]}/${c[1]}`;
+const CITIES = ['makkah', 'madinah'];
+const nm = (p) => p.name?.[S.lang] || p.name?.ar || p.name?.fr || p.name?.en || p.name?.x || t('unnamed');
+const pdesc = (p) => p.desc?.[S.lang] || p.desc?.fr || '';
+const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km');
+const num = (n) => S.lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
+const toast = (m) => { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { e.hidden = true; }, 2200); };
 
-function toast(msg) {
-  const el = $('#toast'); el.textContent = msg; el.hidden = false;
-  clearTimeout(toast.id); toast.id = setTimeout(() => (el.hidden = true), 2200);
+async function loadBank() {
+  await Promise.all(CITIES.map(async (c) => {
+    try { const r = await fetch(`bank/${c}.json`); S.bank[c] = await r.json(); } catch { S.bank[c] = { places: [], missing: true }; }
+  }));
 }
-async function share(text) {
-  if (window.AndroidShare) return window.AndroidShare.share(text);
-  try { if (navigator.share) return await navigator.share({ text }); } catch (e) { if (e.name === 'AbortError') return; }
-  try { await navigator.clipboard.writeText(text); toast(t('copied')); } catch { prompt(t('share'), text); }
-}
+const all = () => CITIES.flatMap((c) => (S.bank[c]?.places || []).map((p) => (p.city = c, p)));
+const place = (id) => all().find((p) => p.id === id);
+const center = (city) => { const m = MOSQUES[city]; return { lat: m[0], lon: m[1] }; };
+const distOf = (p) => {
+  if (p.lat == null) return null;
+  const o = S.pos || center(p.city);
+  return distanceM([o.lat, o.lon], [p.lat, p.lon]);
+};
+const catCount = (city, cat) => (S.bank[city]?.places || []).filter((p) => p.cat === cat).length;
+const stars = (n) => `<span class="stars" aria-label="${n}/5">${'★'.repeat(Math.round(n))}${'☆'.repeat(5 - Math.round(n))}</span>`;
+const avgReview = (id) => { const r = S.reviews[id] || []; return r.length ? r.reduce((a, x) => a + x.stars, 0) / r.length : 0; };
 
+function thumb(p, big) {
+  if (p.photo) return `<img class="${big ? 'photo' : 'thumb'}" src="${esc(p.photo)}" alt="" loading="lazy">`;
+  return `<div class="${big ? 'photo' : 'thumb'} ph">${ICONS[p.cat] || ICONS.info}</div>`;
+}
 function placeCard(p) {
-  const x = p.text[S.lang], fav = S.favs.includes(p.id);
-  const d = p.coord && !p.within && p.coord !== MOSQUES[p.city] ? distanceM(MOSQUES[p.city], p.coord) : 0;
-  return `<article class="card" id="p-${p.id}">
-    <div class="row"><h3>${esc(x.name)}</h3><button class="fav" data-act="fav" data-id="${p.id}" aria-pressed="${fav}" aria-label="${t('favorite')}">${fav ? '★' : '☆'}</button></div>
-    <p class="meta">${t(p.city)} · ${t(p.kind)}${d > 100 ? ` · ${fmtDist(d)} ${t('straight')}` : ''}</p>
-    <p>${esc(x.desc)}</p>
-    ${!p.coord ? `<p class="warn">${t('noCoord')}</p>` : p.within ? `<p class="meta">${t('inside')}</p>` : ''}
-    <div class="actions">
-      <button class="btn gold" data-act="plan-add" data-id="${p.id}">${t('add')}</button>
-      ${p.coord ? `<button class="btn" data-act="show" data-id="${p.id}">${t('showMap')}</button>${ext(routeUrl(p.coord), t('route'))}` : ''}
-      <button class="btn" data-act="share" data-id="${p.id}">${t('share')}</button>
-    </div>
-    <p class="src">${t('source')} : ${ext(p.source.url, esc(p.source.name), 'link')}, ${t('consulted')} ${CONSULTED}</p>
-  </article>`;
+  const d = distOf(p), fav = S.favs.includes(p.id);
+  return `<a class="pcard" href="#place/${esc(p.id)}">${thumb(p)}<div class="pbody"><h3>${esc(nm(p))}</h3>
+    <p class="meta">${esc(t(p.sub) !== p.sub ? t(p.sub) : t(p.cat))}${p.sector ? ' · ' + esc(p.sector) : ''}</p>
+    <p class="meta">${d != null ? `${ICONS.pin}<span>${fmtDist(d)} ${S.pos ? t('fromYou') : t('fromMosque')}</span>` : ''}${p.stars ? ' · ' + '★'.repeat(p.stars) : ''}${avgReview(p.id) ? ' · ' + stars(avgReview(p.id)) : ''}</p></div>
+    ${fav ? `<span class="favmark">${ICONS.heart}</span>` : ''}</a>`;
 }
+const ext = (url, label, cls = 'btn') => { const u = safeUrl(url); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : ''; };
 
-const views = {
+const V = {
   home() {
+    const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><span class="dest-fr">${STR[c].fr}</span><small>${esc(t(sub))}</small>
+      <em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
     return `<section class="hero"><img src="logo.svg" alt="" width="84" height="84"><h1>${t('app')}</h1><p>${t('slogan')}</p></section>
-    <h2>${t('explore')}</h2>
-    <div class="tiles">${Object.keys(CATEGORIES).map((c) => `<button class="tile" data-act="cat" data-id="${c}">${t(c)}</button>`).join('')}</div>
-    <h2>${t('official')}</h2>
-    <div class="list">${OFFICIAL.map((o) => ext(o.url, o[S.lang], 'card link-card')).join('')}</div>
-    <p class="src">${t('privacy')}</p>`;
+    <div class="dests">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
+    <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
+    <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
   },
-  places() {
-    return `<h2>${t('places')}</h2>
-    <div class="seg">${['makkah', 'madinah'].map((c) => `<button data-act="city" data-id="${c}" aria-pressed="${S.city === c}">${t(c)}</button>`).join('')}</div>
-    <div class="filters">
-      <input id="q" type="search" placeholder="${t('search')}" value="${esc(S.q)}">
-      <select id="kind">${opt('', t('all'), S.kind)}${['religious', 'historical', 'holy'].map((k) => opt(k, t(k), S.kind)).join('')}</select>
-    </div><div class="list" id="list">${placeList()}</div>`;
+  city(c) {
+    const items = CATS.map((k) => ({ k, n: catCount(c, k) }));
+    return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${STR[c].ar} — ${STR[c].fr}</h2></div>
+    <form class="searchbar" data-search="${c}">${ICONS.search}<input type="search" name="q" placeholder="${t('search')}" autocomplete="off"></form>
+    <div class="grid">${items.map(({ k, n }) => `<a class="cat${n ? '' : ' dim'}" href="#list/${c}/${k}">${ICONS[k]}<b>${t(k)}</b><small>${num(n)}</small></a>`).join('')}</div>
+    ${S.bank[c]?.missing ? `<p class="warn">${t('empty')}</p>` : ''}`;
   },
-  around() {
-    const a = S.around;
-    return `<h2>${t('around')}</h2>
-    <form id="around" class="filters">
-      <label>${t('category')}<select name="cat">${Object.keys(CATEGORIES).map((c) => opt(c, t(c), a.cat)).join('')}</select></label>
-      <label>${t('from')}<select name="from">${opt('mosque', t('mosque'), a.from)}${opt('me', t('me'), a.from)}</select></label>
-      <label>${t('radius')}<select name="radius">${[500, 1000, 2000, 5000].map((r) => opt(r, fmtDist(r), a.radius)).join('')}</select></label>
-      <div class="seg wide">${['makkah', 'madinah'].map((c) => `<button type="button" data-act="city" data-id="${c}" aria-pressed="${S.city === c}">${t(c)}</button>`).join('')}</div>
-      <button class="btn gold wide" type="submit">${t('go')}</button>
-    </form>
-    <p class="meta">Données locales intégrées à l’application : aucune installation supplémentaire.</p>
-    <div id="results">${aroundResults()}</div>`;
+  list(c, cat) {
+    const base = cat === 'search' ? (S.bank[c]?.places || []) : (S.bank[c]?.places || []).filter((p) => p.cat === cat);
+    const sectors = [...new Set(base.map((p) => p.sector).filter(Boolean))].sort();
+    let list = filterPlaces(base, S.f).map((p) => (p.city = c, p));
+    list.sort(S.f.sort === 'name' ? (a, b) => nm(a).localeCompare(nm(b), S.lang) : S.f.sort === 'stars' ? (a, b) => (b.stars || 0) - (a.stars || 0) : (a, b) => (distOf(a) ?? 1e9) - (distOf(b) ?? 1e9));
+    const shown = list.slice(0, S.f.n);
+    const opt = (v, l, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${l}</option>`;
+    return `<div class="top"><a class="iconbtn" href="#city/${c}" aria-label="${t('back')}">${ICONS.back}</a><h2>${cat === 'search' ? t('search') : t(cat)} · ${STR[c][S.lang]}</h2></div>
+    <div class="searchbar">${ICONS.search}<input type="search" id="q" value="${esc(S.f.q)}" placeholder="${t('search')}" autocomplete="off"></div>
+    <div class="chips"><button class="chip" data-act="locate">${ICONS.locate} ${S.pos ? '✓ ' : ''}${t('myPos')}</button>
+      <select data-f="sort" aria-label="${t('sort')}">${opt('dist', t('byDist'), S.f.sort)}${opt('name', t('byName'), S.f.sort)}${opt('stars', t('byStars'), S.f.sort)}</select></div>
+    ${cat === 'hotels' || cat === 'restaurants' || sectors.length ? `<details class="filters"><summary>${t('filters')}</summary><div class="fgrid">
+      <label>${t('stars')}<select data-f="stars">${opt('', t('all'), S.f.stars)}${[5, 4, 3, 2, 1].map((n) => opt(n, '★'.repeat(n), S.f.stars)).join('')}</select></label>
+      <label>${t('price')}<select data-f="price">${opt('', t('all'), S.f.price)}${opt('free', t('free'), S.f.price)}${opt('paid', t('paid'), S.f.price)}${opt('conditional', t('conditional'), S.f.price)}</select></label>
+      <label>${t('sector')}<select data-f="sector">${opt('', t('all'), S.f.sector)}${sectors.map((s) => opt(s, esc(s), S.f.sector)).join('')}</select></label>
+      <label class="check"><input type="checkbox" data-f="wheelchair"${S.f.wheelchair ? ' checked' : ''}> ${t('wheelchair')}</label>
+      <label class="check"><input type="checkbox" data-f="wifi"${S.f.wifi ? ' checked' : ''}> ${t('wifi')}</label></div></details>` : ''}
+    ${S.posMsg ? `<p class="warn">${esc(S.posMsg)}</p>` : ''}
+    <p class="meta">${num(list.length)} ${t('results')}</p>
+    <div class="plist">${shown.map(placeCard).join('') || `<p class="empty">${t('empty')}</p>`}</div>
+    ${list.length > shown.length ? `<button class="btn gold wide" data-act="more">${t('more')}</button>` : ''}`;
+  },
+  place(id) {
+    const p = place(id); if (!p) return `<p class="empty">${t('empty')}</p>`;
+    const d = distOf(p), fav = S.favs.includes(p.id), rv = S.reviews[p.id] || [], gps = p.lat != null ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : '';
+    const src = p.source ? ext(p.source.url, esc(p.source.name), 'link') + ` (${t('consulted')} ${esc(p.consulted || CONSULTED)})` : 'OpenStreetMap (ODbL)';
+    const map = p.lat != null ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}` : '';
+    return `<div class="top"><a class="iconbtn" href="javascript:history.back()" aria-label="${t('back')}">${ICONS.back}</a><h2>${esc(nm(p))}</h2>
+      <button class="iconbtn${fav ? ' on' : ''}" data-act="fav" data-id="${esc(p.id)}" aria-pressed="${fav}" aria-label="${t('favorite')}">${ICONS.heart}</button></div>
+    ${thumb(p, true)}
+    <p class="meta">${p.photo ? (p.credit ? `${t('by')} ${esc(p.credit.artist || '')} · ${esc(p.credit.license || '')}` : '') : t('noPhoto')}</p>
+    <h3 lang="ar" dir="rtl" class="ar-name">${esc(p.name?.ar || '')}</h3>${p.name?.fr || p.name?.en ? `<p class="meta">${esc([p.name.fr, p.name.en].filter(Boolean).join(' · '))}</p>` : ''}
+    <span class="badge${p.verified ? ' ok' : ''}">${p.verified ? t('verified') : t('notVerified').split('.')[0]}</span>
+    ${pdesc(p) ? `<p>${esc(pdesc(p))}</p>` : ''}
+    <dl class="facts">
+      ${gps ? `<dt>${t('coords')}</dt><dd><code>${gps}</code> <button class="chip" data-act="copy" data-v="${gps}">${t('copy')}</button></dd>` : `<dt>${t('coords')}</dt><dd>${t('noCoord')}</dd>`}
+      ${d != null ? `<dt>${ICONS.pin}</dt><dd>${fmtDist(d)} ${S.pos ? t('fromYou') : t('fromMosque')} (${t('straight')})</dd>` : ''}
+      ${p.within ? `<dt></dt><dd>${t('inside')}</dd>` : ''}
+      ${p.addr ? `<dt>${t('address')}</dt><dd>${esc(p.addr)}</dd>` : ''}${p.sector ? `<dt>${t('sector')}</dt><dd>${esc(p.sector)}</dd>` : ''}
+      ${p.hours ? `<dt>${t('hours')}</dt><dd>${esc(p.hours)}</dd>` : ''}${p.stars ? `<dt>${t('stars')}</dt><dd>${'★'.repeat(p.stars)}</dd>` : ''}
+      ${p.phone ? `<dt>${t('call')}</dt><dd><a class="link" href="tel:${esc(p.phone.replace(/[^+\d]/g, ''))}">${esc(p.phone)}</a></dd>` : ''}
+      <dt>${t('source')}</dt><dd>${src}</dd></dl>
+    ${!p.verified ? `<p class="warn">${t('notVerified')}</p>` : ''}
+    <div class="actions"><button class="btn gold" data-act="plan-add" data-id="${esc(p.id)}">${ICONS.plan} ${t('addPlan')}</button>
+      <button class="btn" data-act="share-place" data-id="${esc(p.id)}">${ICONS.share} ${t('share')}</button>
+      ${map ? ext(map, `${ICONS.route} ${t('route')}`) : ''}${p.web ? ext(p.web, t('website')) : ''}</div>
+    ${map ? `<p class="meta">${t('routeNote')}</p>` : ''}
+    <h2>${t('reviews')}</h2><p class="meta">${t('reviewNote')}</p>
+    ${rv.length ? `<p>${stars(avgReview(p.id))} ${avgReview(p.id).toFixed(1)} · ${num(rv.length)} ${t('reviewsOf')} ${t('thisDevice')}</p>` : `<p class="empty">${t('noReviews')}</p>`}
+    ${rv.map((r) => `<article class="card"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))} · ${t('thisDevice')}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}
+    <form class="card" data-review="${esc(p.id)}"><h3>${t('yourReview')}</h3>
+      <div class="rate" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="stars" value="${n}"${n === 5 ? ' checked' : ''}><span>★</span></label>`).join('')}</div>
+      <label>${t('comment')}<textarea name="text" maxlength="500" rows="3"></textarea></label><button class="btn gold">${t('publish')}</button></form>`;
   },
   map() {
-    return `<h2>${t('map')} · ${t(S.city)}</h2>
-    <div class="seg">${['makkah', 'madinah'].map((c) => `<button data-act="city" data-id="${c}" aria-pressed="${S.city === c}">${t(c)}</button>`).join('')}</div>
-    <p class="warn" id="mapmsg" hidden>${t('mapOffline')}</p><div id="map"></div>`;
+    return `<h2>${t('mapTitle')}</h2><p class="warn">${t('mapNote')}</p>
+    <div class="chips">${CITIES.map((c) => `<button class="chip${S.mapCity === c ? ' on' : ''}" data-act="mapcity" data-id="${c}">${STR[c][S.lang]}</button>`).join('')}
+      <select data-f="mapcat" aria-label="${t('filters')}"><option value="all">${t('all')}</option>${CATS.map((k) => `<option value="${k}"${S.mapCat === k ? ' selected' : ''}>${t(k)}</option>`).join('')}</select>
+      <button class="chip" data-act="locate">${ICONS.locate} ${S.pos ? '✓ ' : ''}${t('myPos')}</button>
+      <button class="chip" data-act="zoom" data-d="-1">${t('zoomOut')}</button><button class="chip" data-act="zoom" data-d="1">${t('zoomIn')}</button></div>
+    <button class="btn wide" data-act="onlinemap">${t('onlineMap')}</button><div id="olmap" hidden></div><p class="meta" id="olmsg" hidden></p>
+    <canvas id="plan" width="640" height="640" aria-label="${t('mapTitle')}"></canvas>`;
+  },
+  favs() {
+    const fs = S.favs.map(place).filter(Boolean);
+    return `<h2>${t('favs')}</h2><div class="plist">${fs.map(placeCard).join('') || `<p class="empty">${t('emptyFav')}</p>`}</div>`;
   },
   guide() {
-    return `<h2>${t('guide')}</h2><p class="warn">${t('review')}</p>
+    return `<h2>${t('guide')}</h2><p class="warn">${t('guideReview')}</p>
     <ol class="list steps">${GUIDE.map((s, i) => {
       const x = s[S.lang], done = S.steps.includes(s.id);
-      return `<li class="card${done ? ' is-done' : ''}"><h3><span class="num">${i + 1}</span> ${esc(x.name)}</h3><p>${esc(x.desc)}</p>
+      return `<li class="card${done ? ' is-done' : ''}"><h3><span class="num">${num(i + 1)}</span> ${esc(x.name)}</h3><p>${esc(x.desc)}</p>
         ${(s.dua || []).map((d) => `<blockquote><p class="ar" lang="ar" dir="rtl">${d.ar}</p><cite>${esc(d.ref)}</cite></blockquote>`).join('')}
         <label class="check"><input type="checkbox" data-step="${s.id}"${done ? ' checked' : ''}> ${t('done')}</label></li>`;
-    }).join('')}</ol>
-    <button class="btn" data-act="reset">${t('reset')}</button>
-    <p class="src">${t('source')} : ${GUIDE_SOURCES.map((s) => ext(s.url, s.name, 'link')).join(' · ')} (${CONSULTED})</p>`;
+    }).join('')}</ol><button class="btn" data-act="reset">${t('reset')}</button>
+    <h2>${t('official')}</h2><div class="actions">${OFFICIAL.map((o) => ext(o.url, esc(o[S.lang]))).join('')}</div>
+    <p class="meta">${t('source')} : ${GUIDE_SOURCES.map((s) => ext(s.url, esc(s.name), 'link')).join(' · ')} (${CONSULTED})</p>`;
   },
   plan() {
     const items = [...S.plan].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.time || '').localeCompare(b.time || ''));
-    let prev = null, day = null;
+    let day = null;
     const rows = items.map((it) => {
       const p = place(it.place); if (!p) return '';
-      const head = it.date !== day || prev === null ? `<h3 class="day">${it.date || t('noDate')}</h3>` : '';
-      if (head) prev = null;
-      const hop = prev?.coord && p.coord && prev.city === p.city && distanceM(prev.coord, p.coord) > 50
-        ? `<p class="meta hop">↓ ${fmtDist(distanceM(prev.coord, p.coord))}</p>` : '';
-      day = it.date; prev = p;
-      return `${head}${hop}<article class="card"><h3>${esc(it.time || '')} ${esc(p.text[S.lang].name)}</h3>${it.note ? `<p>${esc(it.note)}</p>` : ''}
-        <div class="actions"><button class="btn" data-act="plan-edit" data-id="${it.id}">${t('date')} / ${t('note')}</button><button class="btn" data-act="plan-del" data-id="${it.id}">${t('remove')}</button></div></article>`;
+      const head = it.date !== day ? `<h3 class="day">${esc(it.date || t('noDate'))}</h3>` : ''; day = it.date;
+      return `${head}<article class="card"><h3>${esc(it.time || '')} ${esc(nm(p))}</h3>${it.note ? `<p>${esc(it.note)}</p>` : ''}
+        <div class="actions"><a class="btn" href="#place/${esc(p.id)}">${t('back')}</a><button class="btn" data-act="plan-edit" data-id="${it.id}">${t('date')} / ${t('note')}</button><button class="btn" data-act="plan-del" data-id="${it.id}">${t('remove')}</button></div></article>`;
     }).join('');
-    const favs = S.favs.map(place).filter(Boolean);
-    return `<h2>${t('plan')}</h2>
-    ${items.length ? `<div class="list">${rows}</div><button class="btn gold" data-act="plan-share">${t('share')}</button>` : `<p class="empty">${t('emptyPlan')}</p>`}
-    <h2>${t('favorites')}</h2><div class="list">${favs.length ? favs.map(placeCard).join('') : `<p class="empty">${t('emptyFav')}</p>`}</div>`;
+    return `<h2>${t('plan')}</h2>${rows ? `<div class="list">${rows}</div><button class="btn gold" data-act="plan-share">${ICONS.share} ${t('share')}</button>` : `<p class="empty">${t('emptyPlan')}</p>`}`;
   }
 };
 
-function placeList() {
-  const q = S.q.trim().toLowerCase();
-  const list = PLACES.filter((p) => p.city === S.city && (!S.kind || p.kind === S.kind)
-    && (!q || Object.values(p.text).some((x) => x.name.toLowerCase().includes(q))));
-  return list.length ? list.map(placeCard).join('') : `<p class="empty">—</p>`;
-}
-
-async function bankGet(city) {
-  try { const r = await fetch(`bank/${city}.json`); return r.ok ? await r.json() : null; } catch { return null; }
-}
-
-function aroundResults() {
-  const a = S.around;
-  if (a.loading) return `<p class="empty">${t('loading')}</p>`;
-  const err = a.error ? `<p class="warn">${t(a.error)}</p>` : '';
-  if (!a.results) return err;
-  const f = a.filters, list = filterResults(a.results, f);
-  const items = list.slice(0, 100).map((r) => `<article class="card">
-    <h3>${esc(r.name || `${t('unnamed')} (${r.kind})`)}</h3>
-    <p class="meta">${fmtDist(r.distance)} ${t(a.center.me ? 'straightMe' : 'straight')}${r.stars ? ` · ${'★'.repeat(r.stars)}` : ''}</p>
-    <p><span class="badge ${r.price}">${t(r.price)}</span>${r.wheelchair === 'yes' ? ` <span class="badge">${t('wheelchair')}</span>` : ''}${r.wifi ? ` <span class="badge">${t('wifi')}</span>` : ''}</p>
-    ${r.address ? `<p class="meta">${esc(r.address)}</p>` : ''}${r.hours ? `<p class="meta">${t('hours')} : <bdi>${esc(r.hours)}</bdi></p>` : ''}
-    <div class="actions">${ext(routeUrl(r.coord), t('route'))}${r.website ? ext(r.website, t('website')) : ''}${r.phone ? `<a class="btn" href="tel:${esc(r.phone.replace(/[^+\d]/g, ''))}">${t('call')}</a>` : ''}${ext(`https://www.openstreetmap.org/${r.id}`, 'OSM')}</div>
-  </article>`).join('');
-  return `${err}<p class="warn">${t('osm')}${a.cat === 'lodging' ? ' ' + t('noRates') : ''}</p>
-    ${a.savedAt ? `<p class="meta">${t(a.fromPack ? 'fromPack' : 'cached')} ${new Date(a.savedAt).toLocaleString(S.lang)}</p>` : ''}
-    <div class="filters">
-      <select data-f="sector" aria-label="${t('sector')}">${opt('', t('sector') + ' : ' + t('all'), f.sector || '')}${[...new Set(a.results.map((x) => x.sector).filter(Boolean))].sort().map((x) => opt(x, esc(x), f.sector)).join('')}</select>
-      <input data-f="q" type="search" placeholder="${t('search')}" value="${esc(f.q || '')}">
-      <select data-f="price" aria-label="${t('price')}">${opt('', t('price') + ' : ' + t('all'), f.price || '')}${['free', 'paid', 'conditional', 'unknown'].map((p) => opt(p, t(p), f.price)).join('')}</select>
-      ${a.cat === 'lodging' ? `<select data-f="stars" aria-label="${t('stars')}">${opt('', t('stars') + ' : ' + t('all'), f.stars || '')}${[1, 2, 3, 4, 5].map((n) => opt(n, '★'.repeat(n), f.stars)).join('')}</select>` : ''}
-      <label class="check"><input type="checkbox" data-f="wheelchair"${f.wheelchair ? ' checked' : ''}> ${t('wheelchair')}</label>
-      <label class="check"><input type="checkbox" data-f="wifi"${f.wifi ? ' checked' : ''}> ${t('wifi')}</label>
-    </div>
-    <p class="meta" id="count">${list.length} ${t('results')}</p>
-    <div class="list" id="found">${items || `<p class="empty">${t('none')}</p>`}</div>`;
-}
-
-const position = () => new Promise((ok, ko) => navigator.geolocation
-  ? navigator.geolocation.getCurrentPosition((p) => ok([p.coords.latitude, p.coords.longitude]), ko, { enableHighAccuracy: true, timeout: 15000 })
-  : ko(new Error('no geolocation')));
-
-async function searchAround() {
-  const a = S.around;
-  const seq = (searchAround.seq = (searchAround.seq || 0) + 1);
-  Object.assign(a, { loading: true, error: '', results: null, savedAt: null, fromPack: true, filters: {} });
-  render();
-  let coord = MOSQUES[S.city], me = false;
-  try {
-    if (a.from === 'me') {
-      try { coord = await position(); me = true; }
-      catch { throw new Error('geoError'); }
-    }
-    const bank = await bankGet(S.city);
-    if (seq !== searchAround.seq) return;
-    if (!bank?.data?.[a.cat]) throw new Error('localDataMissing');
-    a.center = { coord, me };
-    a.results = parseElements({ elements: bank.data[a.cat] }, coord, S.lang).filter((x) => x.distance <= a.radius);
-    a.savedAt = bank.at;
-  } catch (e) {
-    if (seq !== searchAround.seq) return;
-    a.error = e.message === 'geoError' ? 'geoError' : 'localDataMissing';
+function drawPlan() {
+  const cv = $('#plan'); if (!cv) return;
+  const c = S.mapCity || 'makkah', ctx = cv.getContext('2d'), W = cv.width, R = S.mapZoom;
+  const dark = S.theme === 'dark', o = S.pos && distanceM([S.pos.lat, S.pos.lon], [center(c).lat, center(c).lon]) < 30000 ? S.pos : center(c);
+  const cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue('--ink').trim(), gold = '#E5BD68';
+  ctx.clearRect(0, 0, W, W); ctx.fillStyle = dark ? '#0d1b30' : '#ece8dc'; ctx.fillRect(0, 0, W, W);
+  const sc = (W / 2 - 24) / R; ctx.strokeStyle = dark ? '#27405f' : '#cfc8b3'; ctx.fillStyle = ink; ctx.font = '22px sans-serif'; ctx.lineWidth = 2;
+  for (const f of [0.25, 0.5, 1]) { ctx.beginPath(); ctx.arc(W / 2, W / 2, R * f * sc, 0, 7); ctx.stroke(); ctx.fillText(fmtDist(R * f), W / 2 + 6, W / 2 - R * f * sc + 22); }
+  ctx.fillText(t('north'), W / 2 - 6, 24);
+  S.mapHits = [];
+  for (const p of S.bank[c]?.places || []) {
+    if (p.lat == null || (S.mapCat !== 'all' && p.cat !== S.mapCat)) continue;
+    const dy = (o.lat - p.lat) * 111320, dx = (p.lon - o.lon) * 111320 * Math.cos(o.lat * Math.PI / 180);
+    if (Math.hypot(dx, dy) > R) continue;
+    const x = W / 2 + dx * sc, y = W / 2 + dy * sc;
+    ctx.fillStyle = p.cat === 'landmarks' || p.cat === 'mosques' ? gold : '#4fa3d9'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill();
+    if (p.cat === 'landmarks') { ctx.fillStyle = ink; ctx.font = '20px sans-serif'; ctx.fillText(nm(p).slice(0, 22), x + 12, y + 6); }
+    S.mapHits.push({ x, y, id: p.id });
   }
-  a.loading = false;
-  const box = $('#results'); if (box) box.innerHTML = aroundResults();
+  ctx.fillStyle = '#e0483c'; ctx.beginPath(); ctx.arc(W / 2, W / 2, 8, 0, 7); ctx.fill();
 }
 
-let map = null;
-function drawMap() {
-  if (map) { map.remove(); map = null; }
-  const msg = $('#mapmsg');
-  if (!window.maplibregl) { msg.hidden = false; return; }
-  const focus = S.focus && place(S.focus);
-  const c = focus?.coord || MOSQUES[S.city];
-  try {
-    if (maplibregl.getRTLTextPluginStatus() === 'unavailable') maplibregl.setRTLTextPlugin('vendor/rtl-text.js', true);
-    map = new maplibregl.Map({ container: 'map', style: STYLE, center: [c[1], c[0]], zoom: focus ? 15 : 12 });
-  } catch { msg.hidden = false; return; }
-  map.addControl(new maplibregl.NavigationControl());
-  map.addControl(new maplibregl.GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: true }));
-  map.on('error', () => { if (!map?.isStyleLoaded()) msg.hidden = false; });
-  for (const p of PLACES.filter((x) => x.city === S.city && x.coord && !x.within && x.id !== 'kaaba')) {
-    const pop = new maplibregl.Popup().setHTML(`<strong>${esc(p.text[S.lang].name)}</strong>`);
-    const marker = new maplibregl.Marker({ color: '#C99A3E' }).setLngLat([p.coord[1], p.coord[0]]).setPopup(pop).addTo(map);
-    if (focus && (focus.within || focus.id) === (p.id)) marker.togglePopup();
-  }
+const share = async (text) => {
+  try { if (window.AndroidShare) return window.AndroidShare.share(text); if (navigator.share) return await navigator.share({ text }); await navigator.clipboard.writeText(text); toast(t('copied')); } catch { /* annulé */ }
+};
+function locate() {
+  if (!navigator.geolocation) { S.posMsg = t('geoError'); return render(); }
+  navigator.geolocation.getCurrentPosition((g) => { S.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; S.posMsg = ''; render(); },
+    () => { S.posMsg = t('geoError'); render(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 
-let tab = 'home';
 function render() {
-  document.documentElement.lang = S.lang;
-  document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr';
-  document.documentElement.dataset.theme = S.theme;
-  document.title = t('app');
-  $('#brand').textContent = t('app');
-  $('#lang').value = S.lang;
-  $('#lang').setAttribute('aria-label', t('lang'));
-  $('#theme').setAttribute('aria-label', t('theme'));
-  $('#theme').textContent = S.theme === 'dark' ? '☀' : '☾';
-  $('#off').textContent = t('offline');
-  $('#off').hidden = navigator.onLine;
-  document.querySelectorAll('nav [data-tab]').forEach((b) => {
-    b.querySelector('span').textContent = t(b.dataset.tab);
-    b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false');
-  });
-  if (map) { map.remove(); map = null; }
-  view.innerHTML = views[tab]();
-  if (tab === 'map') drawMap();
+  document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
+  const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
+  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
+  $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
+  const tab = { home: 'home', city: 'home', list: 'home', place: 'home' }[route] || route;
+  document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', guide: 'book', plan: 'plan' }[n.dataset.tab]]; });
+  $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
+  const off = $('#off'); off.hidden = navigator.onLine; off.textContent = t('offline');
+  if (route === 'map') drawPlan();
+  document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
 }
-function go(name) { tab = name; location.hash = name; render(); scrollTo(0, 0); }
+let lastRoute = '';
+addEventListener('hashchange', () => { const key = location.hash.split('/').slice(0, 3).join('/'); if (key !== lastRoute) S.f = { ...S.f, q: '', n: 40, price: '', stars: '', sector: '', wheelchair: false, wifi: false }; lastRoute = key; render(); scrollTo(0, 0); });
+addEventListener('online', render); addEventListener('offline', render);
 
-function openEditor(item) {
-  S.editing = item;
-  const f = $('#editor form');
-  f.date.value = item.date || ''; f.time.value = item.time || ''; f.note.value = item.note || '';
-  $('#editor h3').textContent = place(item.place).text[S.lang].name;
-  f.querySelectorAll('[data-t]').forEach((e) => (e.textContent = t(e.dataset.t)));
-  $('#editor').showModal();
-}
-
-const actions = {
-  city(id) { S.city = id; S.focus = null; S.around.results = null; S.around.error = ''; S.around.loading = false; searchAround.seq = (searchAround.seq || 0) + 1; render(); },
-  fav(id) { S.favs = S.favs.includes(id) ? S.favs.filter((x) => x !== id) : [...S.favs, id]; store.set('favs', S.favs); const y = scrollY; render(); scrollTo(0, y); },
-  show(id) { S.focus = id; S.city = place(id).city; go('map'); },
-  share(id) { const p = place(id); share(`${p.text[S.lang].name}\n${p.coord ? `https://www.openstreetmap.org/?mlat=${p.coord[0]}&mlon=${p.coord[1]}#map=16/${p.coord[0]}/${p.coord[1]}` : p.source.url}`); },
-  cat(id) { S.around.cat = id; S.around.results = null; go('around'); },
+const ACT = {
+  locate, more() { S.f.n += 40; render(); },
+  fav(id) { S.favs = S.favs.includes(id) ? S.favs.filter((x) => x !== id) : [...S.favs, id]; store.set('favs', S.favs); render(); },
+  copy(_, el) { navigator.clipboard?.writeText(el.dataset.v).then(() => toast(t('copied')), () => {}); },
+  'share-place'(id) { const p = place(id); share([nm(p), p.lat != null ? `${p.lat}, ${p.lon}` : '', p.lat != null ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}` : ''].filter(Boolean).join('\n')); },
   'plan-add'(id) { openEditor({ id: null, place: id }); },
   'plan-edit'(id) { openEditor(S.plan.find((x) => x.id === id)); },
   'plan-del'(id) { S.plan = S.plan.filter((x) => x.id !== id); store.set('plan', S.plan); render(); },
-  'plan-share'() { share([t('plan'), ...S.plan.map((i) => `${i.date || ''} ${i.time || ''} ${place(i.place).text[S.lang].name}${i.note ? ' : ' + i.note : ''}`.trim())].join('\n')); },
-
-  reset() { S.steps = []; store.set('steps', []); render(); }
+  'plan-share'() { share([t('plan'), ...S.plan.map((i) => `${i.date || ''} ${i.time || ''} ${nm(place(i.place) || {})}${i.note ? ' : ' + i.note : ''}`.trim())].join('\n')); },
+  reset() { S.steps = []; store.set('steps', []); render(); },
+  async onlinemap() {
+    const box = $('#olmap'), msg = $('#olmsg'); msg.hidden = false; msg.textContent = t('onlineMapNote');
+    if (!navigator.onLine) { msg.textContent = t('mapFail') + ' ' + t('onlineMapNote'); return; }
+    try {
+      const load = (tag, attrs) => new Promise((ok, ko) => { const e = document.createElement(tag); Object.assign(e, attrs); e.onload = ok; e.onerror = ko; document.head.append(e); });
+      if (!window.maplibregl) { await load('link', { rel: 'stylesheet', href: 'vendor/maplibre-gl.css' }); await load('script', { src: 'vendor/maplibre-gl.js' }); }
+      box.hidden = false; $('#plan').hidden = true;
+      const c = S.mapCity || 'makkah', o = center(c);
+      try { maplibregl.setRTLTextPlugin('vendor/rtl-text.js', true); } catch { /* déjà chargé */ }
+      const m = new maplibregl.Map({ container: box, style: 'https://tiles.openfreemap.org/styles/liberty', center: [o.lon, o.lat], zoom: 14 });
+      m.on('error', () => { msg.textContent = t('mapFail'); });
+      for (const p of S.bank[c]?.places || []) if (p.lat != null && (S.mapCat === 'all' || p.cat === S.mapCat)) {
+        const el = document.createElement('button'); el.className = 'mk'; el.setAttribute('aria-label', nm(p)); el.onclick = () => { location.hash = 'place/' + encodeURIComponent(p.id); };
+        new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(m);
+      }
+    } catch { msg.textContent = t('mapFail'); }
+  },
+  mapcity(c) { S.mapCity = c; render(); },
+  zoom(_, el) { const z = [250, 500, 1000, 2000, 5000, 8000]; const i = Math.max(0, Math.min(z.length - 1, z.indexOf(S.mapZoom) + Number(el.dataset.d))); S.mapZoom = z[i]; render(); }
 };
-
+function openEditor(v) {
+  S.editing = v; const d = $('#editor'); d.querySelector('h3').textContent = nm(place(v.place) || {});
+  for (const k of ['date', 'time', 'note']) d.querySelector(`[name=${k}]`).value = v[k] || '';
+  d.showModal();
+}
 document.addEventListener('click', (e) => {
-  const tb = e.target.closest('nav [data-tab]'); if (tb) { S.focus = null; return go(tb.dataset.tab); }
-  const b = e.target.closest('[data-act]'); if (b) actions[b.dataset.act](b.dataset.id);
-});
-document.addEventListener('input', (e) => {
-  const el = e.target;
-  if (el.id === 'q') { S.q = el.value; $('#list').innerHTML = placeList(); }
-  if (el.dataset.f) {
-    S.around.filters[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
-    const name = el.dataset.f;
-    $('#results').innerHTML = aroundResults();
-    if (name === 'q') { const i = $('[data-f="q"]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
-  }
+  const el = e.target.closest('[data-act]'); if (el) { ACT[el.dataset.act]?.(el.dataset.id, el); return; }
+  const tab = e.target.closest('nav button'); if (tab) location.hash = tab.dataset.tab;
+  if (e.target.closest('#theme')) { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); render(); }
 });
 document.addEventListener('change', (e) => {
   const el = e.target;
-  if (el.id === 'lang') { S.lang = el.value; store.set('lang', S.lang); S.around.results = null; render(); }
-  if (el.id === 'kind') { S.kind = el.value; $('#list').innerHTML = placeList(); }
-  if (el.form?.id === 'around') S.around[el.name] = el.name === 'radius' ? Number(el.value) : el.value;
-  if (el.dataset.step) {
-    const id = el.dataset.step;
-    S.steps = el.checked ? [...S.steps, id] : S.steps.filter((x) => x !== id);
-    store.set('steps', S.steps); el.closest('li').classList.toggle('is-done', el.checked);
-  }
+  if (el.id === 'lang') { S.lang = el.value; store.set('lang', S.lang); render(); }
+  else if (el.dataset.step) { S.steps = el.checked ? [...new Set([...S.steps, el.dataset.step])] : S.steps.filter((x) => x !== el.dataset.step); store.set('steps', S.steps); el.closest('li').classList.toggle('is-done', el.checked); }
+  else if (el.dataset.f === 'mapcat') { S.mapCat = el.value; render(); }
+  else if (el.dataset.f) { S.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; S.f.n = 40; render(); }
+});
+let qt;
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'q') return; S.f.q = e.target.value; clearTimeout(qt);
+  qt = setTimeout(() => { const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); }, 250);
 });
 document.addEventListener('submit', (e) => {
-  if (e.target.id === 'around') { e.preventDefault(); searchAround(); }
+  const f = e.target;
+  if (f.dataset.search) { e.preventDefault(); S.f.q = f.q.value; location.hash = `list/${f.dataset.search}/search`; }
+  if (f.dataset.review) {
+    e.preventDefault(); const id = f.dataset.review; const v = new FormData(f);
+    (S.reviews[id] = S.reviews[id] || []).unshift({ stars: Number(v.get('stars')), text: String(v.get('text') || '').trim(), at: new Date().toISOString() });
+    store.set('reviews', S.reviews); toast(t('publish') + ' ✓'); render();
+  }
 });
-$('#editor form').addEventListener('submit', (e) => {
-  if (e.submitter?.value !== 'save') return;
-  const f = e.target, v = { date: f.date.value, time: f.time.value, note: f.note.value.trim() };
-  if (S.editing.id) Object.assign(S.plan.find((x) => x.id === S.editing.id), v);
-  else S.plan.push({ id: Date.now().toString(36), place: S.editing.place, ...v });
-  store.set('plan', S.plan); toast(t('save') + ' ✓'); if (tab === 'plan') render();
+$('#editor').addEventListener('close', () => {
+  const d = $('#editor'); if (d.returnValue !== 'save' || !S.editing) return;
+  const v = { date: d.querySelector('[name=date]').value, time: d.querySelector('[name=time]').value, note: d.querySelector('[name=note]').value.trim() };
+  if (S.editing.id) Object.assign(S.plan.find((x) => x.id === S.editing.id), v); else S.plan.push({ id: Date.now().toString(36), place: S.editing.place, ...v });
+  store.set('plan', S.plan); toast(t('save') + ' ✓'); if (location.hash.startsWith('#plan')) render();
 });
-$('#theme').addEventListener('click', () => { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); document.documentElement.dataset.theme = S.theme; $('#theme').textContent = S.theme === 'dark' ? '☀' : '☾'; });
-addEventListener('online', () => ($('#off').hidden = true));
-addEventListener('offline', () => ($('#off').hidden = false));
-addEventListener('hashchange', () => { const h = location.hash.slice(1); if (views[h] && h !== tab) { tab = h; render(); } });
-
-if (views[location.hash.slice(1)]) tab = location.hash.slice(1);
-render();
-if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'appassets.androidplatform.net') navigator.serviceWorker.register('sw.js');
+$('#plan-canvas-hook')?.remove();
+document.addEventListener('click', (e) => {
+  if (e.target.id !== 'plan') return; const cv = e.target, r = cv.getBoundingClientRect(), k = cv.width / r.width, x = (e.clientX - r.left) * k, y = (e.clientY - r.top) * k;
+  const h = S.mapHits.map((m) => ({ ...m, d: Math.hypot(m.x - x, m.y - y) })).filter((m) => m.d < 26).sort((a, b) => a.d - b.d)[0];
+  if (h) location.hash = 'place/' + encodeURIComponent(h.id);
+});
+S.mapCity = 'makkah';
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !location.hostname.includes('appassets')) navigator.serviceWorker.register('sw.js').catch(() => {});
+loadBank().then(() => { lastRoute = location.hash.split('/').slice(0, 3).join('/'); render(); });

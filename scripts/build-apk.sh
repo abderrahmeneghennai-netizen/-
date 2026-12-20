@@ -3,10 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
-B=build; rm -rf $B; mkdir -p $B/gen $B/classes $B/assets web/vendor
-# Bundle MapLibre locally so the Android WebView can load the map library.
-cp node_modules/maplibre-gl/dist/maplibre-gl.js web/vendor/maplibre-gl.js
-cp node_modules/maplibre-gl/dist/maplibre-gl.css web/vendor/maplibre-gl.css
+B=build; rm -rf $B; mkdir -p $B/gen $B/classes $B/assets
 cp -r web $B/assets/web
 aapt package -f -m -J $B/gen -M android/AndroidManifest.xml -S android/res -A $B/assets -I $JAR -F $B/unsigned.apk
 javac -source 8 -target 8 -Xlint:-options -bootclasspath $JAR -d $B/classes $(find android/src $B/gen -name '*.java')

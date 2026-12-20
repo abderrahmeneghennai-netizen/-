@@ -1,5 +1,10 @@
-name: Construire l'APK avec la banque de données
-on: [workflow_dispatch, push]
+name: Construire Rafiq Al Haramain
+on:
+  workflow_dispatch:
+  push:
+    branches: ["**"]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -7,12 +12,34 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci
       - name: Outils Android
-        run: sudo apt-get update && sudo apt-get install -y aapt apksigner zipalign dalvik-exchange android-sdk-platform-23
-      - name: Banque de données OpenStreetMap
+        run: sudo apt-get update && sudo apt-get install -y aapt dalvik-exchange apksigner zipalign android-sdk-platform-23 default-jdk-headless
+      - name: Banque de données (OpenStreetMap, ODbL)
         run: node scripts/build-bank.js
-      - run: npm test
-      - run: npm run apk
+      - name: Photos libres (Wikimedia Commons)
+        run: node scripts/build-photos.js
+      - name: Contrôle de la banque
+        run: |
+          node -e "
+          for (const c of ['makkah','madinah']) {
+            const b = JSON.parse(require('fs').readFileSync('web/bank/'+c+'.json'));
+            const n = b.places.length, g = b.places.filter(p=>p.lat!=null).length, ph = b.places.filter(p=>p.photo).length;
+            console.log(c, 'lieux', n, 'avec GPS', g, 'avec photo', ph);
+            if (n < 100) { console.error('banque trop petite : ' + n); process.exit(1); }
+          }" | tee bank-report.txt
+      - name: Tests
+        run: npm test
+      - name: APK
+        run: npm run apk
+      - name: Vérifier le contenu de l'APK
+        run: |
+          unzip -l build/rafiq-al-haramain-test.apk | grep -E "assets/web/(bank/|photos/)" | tee apk-content.txt | tail -5
+          echo "photos dans l'APK : $(grep -c 'photos/' apk-content.txt)" | tee -a bank-report.txt
+      - name: Publier (lien direct)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          cp build/rafiq-al-haramain-test.apk Rafiq-Al-Haramain.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt --title "Rafiq Al Haramain" --notes "APK de test signé avec une clé de test. Voir bank-report.txt."
       - uses: actions/upload-artifact@v4
-        with: { name: rafiq-apk, path: build/rafiq-al-haramain-test.apk }
+        with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\nbank-report.txt" }

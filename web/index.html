@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -7,7 +7,6 @@
 <title>Rafiq Al Haramain</title>
 <link rel="icon" href="logo.svg">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="vendor/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -19,12 +18,11 @@
 </header>
 <main id="view"></main>
 <nav>
-  <button data-tab="home"><i aria-hidden="true">⌂</i><span></span></button>
-  <button data-tab="places"><i aria-hidden="true">✦</i><span></span></button>
-  <button data-tab="around"><i aria-hidden="true">◎</i><span></span></button>
-  <button data-tab="map"><i aria-hidden="true">⌖</i><span></span></button>
-  <button data-tab="guide"><i aria-hidden="true">❋</i><span></span></button>
-  <button data-tab="plan"><i aria-hidden="true">☰</i><span></span></button>
+  <button data-tab="home"><i aria-hidden="true"></i><span></span></button>
+  <button data-tab="map"><i aria-hidden="true"></i><span></span></button>
+  <button data-tab="favs"><i aria-hidden="true"></i><span></span></button>
+  <button data-tab="guide"><i aria-hidden="true"></i><span></span></button>
+  <button data-tab="plan"><i aria-hidden="true"></i><span></span></button>
 </nav>
 <dialog id="editor">
   <form method="dialog">
@@ -36,7 +34,6 @@
   </form>
 </dialog>
 <div id="toast" role="status" hidden></div>
-<script src="vendor/maplibre-gl.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

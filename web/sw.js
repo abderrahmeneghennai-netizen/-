@@ -1,5 +1,5 @@
-const V='rafiq-v1';
-const FILES=['./','index.html','style.css','app.js','data.js','i18n.js','lib.js','logo.svg','manifest.webmanifest','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/rtl-text.js'];
+const V='rafiq-v5';
+const FILES=['./','index.html','style.css','app.js','data.js','i18n.js','lib.js','ui.js','logo.svg','vendor/maplibre-gl.js','vendor/maplibre-gl.css','vendor/rtl-text.js','manifest.webmanifest','bank/makkah.json','bank/madinah.json'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin)return;

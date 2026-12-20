@@ -16,15 +16,16 @@ export function priceClass(tags) {
 }
 
 export const CATEGORIES = {
-  water: ['["amenity"="drinking_water"]'],
+  mosques: ['["amenity"="place_of_worship"]["religion"="muslim"]'],
+  hotels: ['["tourism"~"^(hotel|hostel|apartment|guest_house|motel)$"]'],
+  restaurants: ['["amenity"~"^(restaurant|cafe|fast_food)$"]'],
+  shops: ['["shop"~"^(supermarket|bakery|convenience|mall)$"]', '["amenity"="marketplace"]'],
+  pharmacy: ['["amenity"="pharmacy"]'],
+  medical: ['["amenity"~"^(hospital|clinic|doctors)$"]', '["emergency"="first_aid_station"]'],
   toilets: ['["amenity"="toilets"]'],
-  prayer: ['["amenity"="place_of_worship"]["religion"="muslim"]'],
-  health: ['["amenity"~"^(hospital|clinic|pharmacy)$"]', '["emergency"="first_aid_station"]'],
-  info: ['["tourism"="information"]["information"="office"]'],
-  food: ['["amenity"~"^(restaurant|cafe|fast_food)$"]'],
-  shops: ['["shop"~"^(supermarket|bakery|convenience)$"]'],
-  lodging: ['["tourism"~"^(hotel|hostel|apartment|guest_house|motel)$"]'],
-  transport: ['["highway"="bus_stop"]', '["amenity"~"^(bus_station|taxi)$"]', '["railway"="station"]']
+  water: ['["amenity"="drinking_water"]'],
+  transport: ['["highway"="bus_stop"]', '["amenity"~"^(bus_station|taxi)$"]', '["railway"="station"]'],
+  info: ['["tourism"="information"]["information"="office"]']
 };
 
 export function overpassQuery(cat, center, radius, limit = 300, timeout = 25) {
@@ -85,3 +86,55 @@ export function compactElement(e) {
   else if (e.center) o.center = { lat: +e.center.lat.toFixed(6), lon: +e.center.lon.toFixed(6) };
   return o;
 }
+
+export const normalize = (s) => String(s ?? '').normalize('NFKD').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[\u0300-\u036f]/g, '').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase().trim();
+
+export function classify(t) {
+  const a = t.amenity, s = t.shop, tr = t.tourism;
+  if (a === 'pharmacy') return 'pharmacy';
+  if (['hospital', 'clinic', 'doctors'].includes(a) || t.emergency === 'first_aid_station') return 'medical';
+  if (a === 'toilets') return 'toilets';
+  if (a === 'drinking_water') return 'water';
+  if (a === 'place_of_worship' && t.religion === 'muslim') return 'mosques';
+  if (['hotel', 'hostel', 'apartment', 'guest_house', 'motel'].includes(tr)) return 'hotels';
+  if (['restaurant', 'cafe', 'fast_food'].includes(a)) return 'restaurants';
+  if (['supermarket', 'bakery', 'convenience', 'mall'].includes(s) || a === 'marketplace') return 'shops';
+  if (tr === 'information') return 'info';
+  if (['bus_station', 'taxi'].includes(a) || t.highway === 'bus_stop' || t.railway === 'station') return 'transport';
+  return null;
+}
+
+const UNNAMED_OK = ['toilets', 'water', 'transport'];
+// Élément OpenStreetMap -> fiche de la banque. Rien n'est ajouté qui ne soit dans la source.
+export function toRecord(e) {
+  const t = e.tags || {}, cat = classify(t);
+  const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+  if (!cat || lat == null || lon == null) return null;
+  const name = { ar: t['name:ar'] || null, fr: t['name:fr'] || null, en: t['name:en'] || null, x: t.name || null };
+  if (!UNNAMED_OK.includes(cat) && !(name.ar || name.fr || name.en || name.x)) return null;
+  const stars = parseInt(t.stars, 10);
+  const r = {
+    id: 'osm-' + e.type[0] + e.id, cat, sub: t.amenity || t.tourism || t.shop || t.highway || t.railway || '', name,
+    lat: +lat.toFixed(6), lon: +lon.toFixed(6), stars: stars >= 1 && stars <= 5 ? stars : null, price: priceClass(t),
+    phone: t.phone || t['contact:phone'] || null, web: safeUrl(t.website || t['contact:website']), hours: t.opening_hours || null,
+    wheelchair: t.wheelchair || null, wifi: t.internet_access === 'wlan' || t.internet_access === 'yes' || null,
+    sector: t['addr:suburb'] || t['addr:district'] || t['is_in:suburb'] || null,
+    addr: [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ') || null,
+    wd: t.wikidata || null, commons: t.wikimedia_commons || null, src: 'osm', verified: false
+  };
+  for (const k of Object.keys(r)) if (r[k] === null) delete r[k];
+  return r;
+}
+
+export function filterPlaces(list, f) {
+  const q = normalize(f.q || '');
+  return list.filter((p) =>
+    (!f.price || p.price === f.price) && (!f.stars || p.stars === Number(f.stars)) &&
+    (!f.wheelchair || p.wheelchair === 'yes') && (!f.wifi || p.wifi) && (!f.sector || p.sector === f.sector) &&
+    (!q || Object.values(p.name).some((n) => n && normalize(n).includes(q))));
+}
+
+// Licences acceptées pour les photos intégrées.
+export const FREE_LICENSE = /^(cc0|cc[- ]by(?![- ]nc)(?![- ]nd)|public domain|pd)/i;
+
+export const commonsFile = (v) => { const m = /^File:(.+)$/i.exec(v || ''); return m ? 'File:' + m[1] : null; };
