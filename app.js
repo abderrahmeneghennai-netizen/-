@@ -31,6 +31,11 @@ const t = (k) => STR[k]?.[S.lang] ?? k;
 const $ = (s) => document.querySelector(s);
 const view = $('#view');
 const place = (id) => PLACES.find((p) => p.id === id);
+let PLACE_PHOTOS = {};
+fetch('curated-photos.json').then((r) => r.ok ? r.json() : {}).then((v) => {
+  PLACE_PHOTOS = v || {};
+  if (Object.keys(PLACE_PHOTOS).length && (tab === 'places' || tab === 'plan')) render();
+}).catch(() => {});
 const fmtDist = (m) => m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`;
 const opt = (v, label, cur) => `<option value="${v}"${String(v) === String(cur) ? ' selected' : ''}>${label}</option>`;
 const ext = (url, label, cls = 'btn') => `<a class="${cls}" href="${esc(url)}" target="_blank" rel="noopener">${label}</a>`;
@@ -49,9 +54,12 @@ async function share(text) {
 function placeCard(p) {
   const x = p.text[S.lang], fav = S.favs.includes(p.id);
   const d = p.coord && !p.within && p.coord !== MOSQUES[p.city] ? distanceM(MOSQUES[p.city], p.coord) : 0;
+  const photo = PLACE_PHOTOS[p.id];
+  const photoHtml = photo ? `<figure class="place-photo"><img src="${esc(photo.path)}" alt="${esc(x.name)}" loading="lazy"><figcaption>${esc(photo.credit)} · ${esc(photo.license)}</figcaption></figure>` : '';
   return `<article class="card" id="p-${p.id}">
     <div class="row"><h3>${esc(x.name)}</h3><button class="fav" data-act="fav" data-id="${p.id}" aria-pressed="${fav}" aria-label="${t('favorite')}">${fav ? '★' : '☆'}</button></div>
     <p class="meta">${t(p.city)} · ${t(p.kind)}${d > 100 ? ` · ${fmtDist(d)} ${t('straight')}` : ''}</p>
+    ${photoHtml}
     <p>${esc(x.desc)}</p>
     ${!p.coord ? `<p class="warn">${t('noCoord')}</p>` : p.within ? `<p class="meta">${t('inside')}</p>` : ''}
     <div class="actions">
