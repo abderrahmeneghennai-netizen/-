@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { distanceM, priceClass, safeUrl, esc, CATEGORIES, normalize, classify, toRecord, filterPlaces, FREE_LICENSE } from '../web/lib.js';
 import { PLACES, GUIDE } from '../web/data.js';
 import { STR } from '../web/i18n.js';
@@ -46,16 +46,23 @@ test('textes en trois langues, icônes pour chaque catégorie', () => {
   for (const c of Object.keys(CATEGORIES)) assert.ok(CATS.includes(c), c);
   for (const s of GUIDE) for (const l of ['fr', 'ar', 'en']) assert.ok(s[l].desc, s.id);
 });
+const seenPhoto = new Map();
 test('banque embarquée : format, coordonnées plausibles, aucun avis ni photo inventés', () => {
   for (const c of ['makkah', 'madinah']) {
     const b = JSON.parse(readFileSync(new URL(`../web/bank/${c}.json`, import.meta.url)));
     assert.ok(Array.isArray(b.places) && b.places.length > 0, c);
-    const ids = new Set();
+    const ids = new Set(); 
     for (const p of b.places) {
       assert.ok(!ids.has(p.id), 'doublon ' + p.id); ids.add(p.id);
       assert.ok(p.name.ar || p.name.fr || p.name.en || p.name.x || ['toilets', 'water', 'transport'].includes(p.cat), p.id);
       if (p.lat != null) assert.ok(p.lat > 21 && p.lat < 25 && p.lon > 39 && p.lon < 41, p.id);
       if (p.photo) assert.ok(p.credit?.license && FREE_LICENSE.test(p.credit.license), 'photo sans licence libre ' + p.id);
+      for (const x of p.photos || []) {
+        assert.ok(FREE_LICENSE.test(x.license) && x.artist && x.path, 'crédit incomplet ' + p.id);
+        assert.ok(existsSync(new URL('../web/' + x.path, import.meta.url)), 'fichier photo absent ' + x.path);
+        assert.ok(!seenPhoto.has(x.path), 'photo utilisée par deux lieux : ' + x.path + ' (' + seenPhoto.get(x.path) + ' / ' + p.id + ')');
+        seenPhoto.set(x.path, p.id);
+      }
       assert.equal(p.reviews, undefined);
     }
   }

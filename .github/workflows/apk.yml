@@ -18,6 +18,7 @@ jobs:
       - name: Banque de données (OpenStreetMap, ODbL)
         id: bank
         continue-on-error: true
+        if: ${{ hashFiles('web/bank/.real') == '' }}
         run: |
           set -o pipefail
           node scripts/build-bank.js 2>&1 | tee bank.log | tail -n 80
@@ -26,6 +27,15 @@ jobs:
         run: |
           set -o pipefail
           node scripts/build-photos.js 2>&1 | tee photos.log | tail -n 40
+      - name: Planche-contact des photos
+        continue-on-error: true
+        run: |
+          sudo apt-get install -y -qq imagemagick > /dev/null || true
+          node -e "
+          const fs=require('fs');mkdir=require('fs').mkdirSync;mkdir('/tmp/sheet',{recursive:true});
+          for (const c of ['makkah','madinah']) for (const p of JSON.parse(fs.readFileSync('web/bank/'+c+'.json')).places) (p.photos||[]).forEach((x,i)=>fs.copyFileSync('web/'+x.path,'/tmp/sheet/'+p.id.replace('lm-','')+'_'+(i+1)+'.jpg'));"
+          cd /tmp/sheet && ls | head -400 > list.txt && montage -label '%t' -pointsize 11 -geometry 200x150+3+3 -tile 6x $(cat list.txt) /home/runner/work/contact-all.jpg || true
+          cp /home/runner/work/contact-all.jpg $GITHUB_WORKSPACE/contact-all.jpg || true
       - name: Contrôle de la banque
         continue-on-error: true
         run: |
@@ -66,12 +76,12 @@ jobs:
         run: |
           cp build/rafiq-al-haramain-test.apk Rafiq-Al-Haramain.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt --target "${{ github.sha }}" --title "Rafiq Al Haramain" --notes "APK de test (clé de test). Contenu : voir bank-report.txt."
+          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt photo-report.txt --target "${{ github.sha }}" --title "Rafiq Al Haramain" --notes "APK de test (clé de test). Contenu : voir bank-report.txt."
       - name: Rapport lisible sur la branche build-report
         if: always()
         run: |
-          mkdir -p /tmp/rep
-          for f in bank-report.txt bank-build.json apk-content.txt bank.log photos.log tests.log ui.log apk.log; do cp $f /tmp/rep/ 2>/dev/null || true; done
+          mkdir -p /tmp/rep/bank && cp web/bank/*.json /tmp/rep/bank/ 2>/dev/null || true
+          for f in photo-report.txt photo-report.json contact-all.jpg bank-report.txt bank-build.json apk-content.txt bank.log photos.log tests.log ui.log apk.log; do cp $f /tmp/rep/ 2>/dev/null || true; done
           echo "run: ${{ github.run_id }} commit: ${{ github.sha }} statut: ${{ job.status }}" > /tmp/rep/run.txt
           cd /tmp/rep && git init -q -b build-report && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "rapport de construction" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-report
       - uses: actions/upload-artifact@v4

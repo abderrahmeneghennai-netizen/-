@@ -69,3 +69,7 @@ nav button i{display:grid;place-items:center}nav button svg{width:24px;height:24
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);width:min(92vw,380px)}dialog form{display:grid;gap:10px}
 #toast{position:fixed;inset-inline:16px;bottom:96px;background:#E5BD68;color:#081426;padding:10px 14px;border-radius:12px;text-align:center;z-index:9}
 #olmap{height:420px;border-radius:18px;border:1px solid var(--line);margin-top:10px}.mk{width:18px;height:18px;border-radius:50%;background:#E5BD68;border:2px solid #081426;padding:0}
+.gal{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+.gal figure{flex:0 0 92%;margin:0;scroll-snap-align:center;min-width:0}.gal figure:only-child{flex-basis:100%}
+.gal img.photo{height:clamp(190px,52vw,320px)}.gal figcaption{font-size:.78rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
+.nophoto{flex-direction:column;gap:6px;height:clamp(150px,40vw,220px);display:flex;align-items:center;justify-content:center;color:#E5BD68}.nophoto svg{width:48px;height:48px}

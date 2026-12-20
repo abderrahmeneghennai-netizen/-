@@ -19,7 +19,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const t = (k) => STR[k]?.[S.lang] ?? k;
 const CITIES = ['makkah', 'madinah'];
 const nm = (p) => p.name?.[S.lang] || p.name?.ar || p.name?.fr || p.name?.en || p.name?.x || t('unnamed');
-const pdesc = (p) => p.desc?.[S.lang] || p.desc?.fr || '';
+const pdesc = (p) => p.desc?.[S.lang] || p.desc?.fr || p.desc?.en || p.desc?.ar || '';
 const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km');
 const num = (n) => S.lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
 const toast = (m) => { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { e.hidden = true; }, 2200); };
@@ -44,6 +44,13 @@ const avgReview = (id) => { const r = S.reviews[id] || []; return r.length ? r.r
 function thumb(p, big) {
   if (p.photo) return `<img class="${big ? 'photo' : 'thumb'}" src="${esc(p.photo)}" alt="" loading="lazy">`;
   return `<div class="${big ? 'photo' : 'thumb'} ph">${ICONS[p.cat] || ICONS.info}</div>`;
+}
+function gallery(p) {
+  const ph = p.photos?.length ? p.photos : (p.photo ? [{ path: p.photo, ...(p.credit || {}) }] : []);
+  if (!ph.length) return `<div class="photo ph nophoto">${ICONS[p.cat] || ICONS.info}<b>${t('noPhoto')}</b></div><p class="meta">${t('noPhotoWhy')}</p>`;
+  return `<div class="gal" role="list">${ph.map((x, i) => `<figure role="listitem"><img class="photo" src="${esc(x.path)}" alt="${esc(nm(p))} ${i + 1}" loading="${i ? 'lazy' : 'eager'}">
+    <figcaption>${t('by')} ${esc(x.artist || '')} · ${esc(x.license || '')}${x.page ? ' · ' + ext(x.page, 'Commons', 'link') : ''}</figcaption></figure>`).join('')}</div>
+    ${ph.length > 1 ? `<p class="meta center">${num(ph.length)} ${t('photosOf')} ←→</p>` : ''}`;
 }
 function placeCard(p) {
   const d = distOf(p), fav = S.favs.includes(p.id);
@@ -99,14 +106,14 @@ const V = {
     const map = p.lat != null ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}` : '';
     return `<div class="top"><a class="iconbtn" href="javascript:history.back()" aria-label="${t('back')}">${ICONS.back}</a><h2>${esc(nm(p))}</h2>
       <button class="iconbtn${fav ? ' on' : ''}" data-act="fav" data-id="${esc(p.id)}" aria-pressed="${fav}" aria-label="${t('favorite')}">${ICONS.heart}</button></div>
-    ${thumb(p, true)}
-    <p class="meta">${p.photo ? (p.credit ? `${t('by')} ${esc(p.credit.artist || '')} · ${esc(p.credit.license || '')}` : '') : t('noPhoto')}</p>
+    ${gallery(p)}
     <h3 lang="ar" dir="rtl" class="ar-name">${esc(p.name?.ar || '')}</h3>${p.name?.fr || p.name?.en ? `<p class="meta">${esc([p.name.fr, p.name.en].filter(Boolean).join(' · '))}</p>` : ''}
     <span class="badge${p.verified ? ' ok' : ''}">${p.verified ? t('verified') : t('notVerified').split('.')[0]}</span>
     ${pdesc(p) ? `<p>${esc(pdesc(p))}</p>` : ''}
     <dl class="facts">
       ${gps ? `<dt>${t('coords')}</dt><dd><code>${gps}</code> <button class="chip" data-act="copy" data-v="${gps}">${t('copy')}</button></dd>` : `<dt>${t('coords')}</dt><dd>${t('noCoord')}</dd>`}
       ${d != null ? `<dt>${ICONS.pin}</dt><dd>${fmtDist(d)} ${S.pos ? t('fromYou') : t('fromMosque')} (${t('straight')})</dd>` : ''}
+      ${p.approx ? `<dt></dt><dd>${t('approx')}</dd>` : ''}
       ${p.within ? `<dt></dt><dd>${t('inside')}</dd>` : ''}
       ${p.addr ? `<dt>${t('address')}</dt><dd>${esc(p.addr)}</dd>` : ''}${p.sector ? `<dt>${t('sector')}</dt><dd>${esc(p.sector)}</dd>` : ''}
       ${p.hours ? `<dt>${t('hours')}</dt><dd>${esc(p.hours)}</dd>` : ''}${p.stars ? `<dt>${t('stars')}</dt><dd>${'★'.repeat(p.stars)}</dd>` : ''}

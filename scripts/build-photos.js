@@ -1,130 +1,213 @@
-// Ajoute à la banque les photos Wikimedia Commons à licence libre (CC0, CC BY, CC BY-SA, domaine public).
-// Chaque photo est copiée dans web/photos/ (donc dans l'APK) avec son auteur et sa licence.
-//   node scripts/build-photos.js   (internet requis ; à lancer après build-bank.js)
+// Photos libres (Wikimedia Commons / Wikipédia / Wikidata) pour les lieux de la banque, plusieurs par lieu.
+//   node scripts/build-photos.js     (internet requis ; à lancer après build-bank.js)
+// Règles : licence libre uniquement (CC0, CC BY, CC BY-SA, domaine public) ; auteur et licence conservés ;
+// une même image (même fichier Commons OU même contenu) n'est jamais attribuée à deux lieux ;
+// aucune photo générique : un lieu sans photo fiable reste « Photo indisponible ».
 import { createHash } from 'node:crypto';
-import { PLACES } from '../data.js';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, unlink, stat, readdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { FREE_LICENSE, commonsFile } from '../web/lib.js';
+import { PLACES, CONSULTED } from '../web/data.js';
+import { EXTRA, WP_FOR_CURATED, BOX } from './landmarks-extra.js';
 
-const UA = { 'user-agent': 'rafiq-al-haramain-photo-builder/2.0 (offline pilgrim guide)' };
-const API = 'https://commons.wikimedia.org/w/api.php';
-const WD = 'https://www.wikidata.org/w/api.php';
-const strip = (h) => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+const UA = { 'user-agent': 'rafiq-al-haramain-photo-builder/3.0 (https://github.com/abderrahmeneghennai-netizen; offline pilgrim guide)' };
+const MAX_PER_PLACE = Number(process.env.MAX_PHOTOS || 8);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const strip = (h) => String(h || '').replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
-const j = async (url) => {
-  for (let i = 0; i < 4; i++) {
-    try { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60000) }); if (r.ok) return await r.json(); console.log('HTTP', r.status); } catch (e) { console.log(e.message); }
-    await new Promise((ok) => setTimeout(ok, 3000 * (i + 1)));
-  }
-  console.log('requête abandonnée :', url.slice(0, 90)); return {};   // jamais bloquant
-};
+const log = [];
+const say = (...a) => { const s = a.join(' '); log.push(s); console.log(s); };
 
-async function wikidataImages(ids) {           // Q-id -> "File:..." (propriété P18)
+let last = 0;
+async function get(url, binary = false) {
+  for (let i = 0; i < 7; i++) {
+    const wait = Math.max(0, last + 1000 - Date.now()); if (wait) await sleep(wait); last = Date.now();
+    try {
+      const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(90000) });
+      if (r.ok) return binary ? Buffer.from(await r.arrayBuffer()) : await r.json();
+      if (r.status === 404) return null;
+      const ra = Number(r.headers.get('retry-after')) || 0;
+      console.log('  HTTP', r.status, url.slice(0, 80)); await sleep(Math.max(ra * 1000, 4000 * (i + 1)));
+    } catch (e) { console.log('  ', e.message); await sleep(4000 * (i + 1)); }
+  }
+  return null;
+}
+const WP = (l) => `https://${l}.wikipedia.org/w/api.php`;
+const COMMONS = 'https://commons.wikimedia.org/w/api.php';
+const WD = 'https://www.wikidata.org/w/api.php';
+const q = (o) => new URLSearchParams({ format: 'json', ...o }).toString();
+
+const inBox = (city, c) => c && BOX[city] && c[0] >= BOX[city].lat[0] && c[0] <= BOX[city].lat[1] && c[1] >= BOX[city].lon[0] && c[1] <= BOX[city].lon[1];
+async function qidOf(lang, title) {
+  const d = await get(`${WP(lang)}?${q({ action: 'query', prop: 'pageprops', ppprop: 'wikibase_item', redirects: 1, titles: title })}`);
+  const pg = Object.values(d?.query?.pages || {})[0];
+  return pg?.pageprops?.wikibase_item ? { qid: pg.pageprops.wikibase_item, title: pg.title } : null;
+}
+async function entities(ids) {
   const out = {};
-  for (const ch of chunk(ids, 50)) {
-    const d = await j(`${WD}?action=wbgetentities&format=json&props=claims&ids=${ch.join('|')}`);
-    for (const [q, e] of Object.entries(d.entities || {})) {
-      const v = e.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
-      if (v) out[q] = 'File:' + v;
+  for (const ch of chunk(ids, 40)) {
+    const d = await get(`${WD}?${q({ action: 'wbgetentities', ids: ch.join('|'), props: 'claims|sitelinks' })}`);
+    for (const [id, e] of Object.entries(d?.entities || {})) {
+      const c = e.claims || {}, v = (p) => c[p]?.[0]?.mainsnak?.datavalue?.value;
+      const co = v('P625');
+      out[id] = { coord: co ? [co.latitude, co.longitude] : null, cat: v('P373') || null, p18: v('P18') ? 'File:' + v('P18') : null,
+        titles: { en: e.sitelinks?.enwiki?.title, ar: e.sitelinks?.arwiki?.title, fr: e.sitelinks?.frwiki?.title } };
     }
   }
   return out;
 }
-async function wikipediaImages(titles) {       // titre d'article en -> "File:..."
-  const out = {};
-  for (const ch of chunk(titles, 40)) {
-    const d = await j(`https://en.wikipedia.org/w/api.php?action=query&format=json&prop=pageimages&piprop=name&titles=${encodeURIComponent(ch.join('|'))}`);
-    for (const pg of Object.values(d.query?.pages || {})) if (pg.pageimage) out[pg.title.replace(/ /g, '_')] = 'File:' + pg.pageimage;
-  }
-  return out;
+async function articleImages(lang, title) {
+  const d = await get(`${WP(lang)}?${q({ action: 'query', prop: 'images', imlimit: 60, titles: title })}`);
+  const pg = Object.values(d?.query?.pages || {})[0];
+  return (pg?.images || []).map((x) => x.title).filter((t) => /\.jpe?g$/i.test(t));
 }
-async function fileInfo(files) {               // "File:..." -> {url, license, artist, page}
-  const out = {};
-  for (const ch of chunk(files, 40)) {
-    const d = await j(`${API}?action=query&format=json&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=520&titles=${encodeURIComponent(ch.join('|'))}`);
-    for (const pg of Object.values(d.query?.pages || {})) {
+async function extract(lang, title) {
+  const d = await get(`${WP(lang)}?${q({ action: 'query', prop: 'extracts', exintro: 1, explaintext: 1, exsentences: 3, redirects: 1, titles: title })}`);
+  const pg = Object.values(d?.query?.pages || {})[0];
+  return strip(pg?.extract || '') || null;
+}
+async function categoryFiles(cat) {
+  const d = await get(`${COMMONS}?${q({ action: 'query', list: 'categorymembers', cmtitle: 'Category:' + cat, cmtype: 'file', cmlimit: 300 })}`);
+  return (d?.query?.categorymembers || []).map((x) => x.title).filter((t) => /\.jpe?g$/i.test(t));
+}
+async function searchFiles(query) {
+  const d = await get(`${COMMONS}?${q({ action: 'query', list: 'search', srnamespace: 6, srlimit: 20, srsearch: query + ' filetype:bitmap' })}`);
+  return (d?.query?.search || []).map((x) => x.title).filter((t) => /\.jpe?g$/i.test(t));
+}
+const info = {};
+async function fileInfo(files) {
+  const need = files.filter((f) => !(f in info));
+  for (const ch of chunk(need, 40)) {
+    const d = await get(`${COMMONS}?${q({ action: 'query', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: 960, titles: ch.join('|') })}`);
+    for (const f of ch) info[f] = null;
+    for (const pg of Object.values(d?.query?.pages || {})) {
       const ii = pg.imageinfo?.[0]; if (!ii) continue;
       const m = ii.extmetadata || {};
-      out[pg.title] = { url: ii.thumburl || ii.url, license: strip(m.LicenseShortName?.value), artist: strip(m.Artist?.value) || 'Auteur inconnu', page: ii.descriptionurl };
+      info[pg.title] = { url: ii.thumburl || ii.url, w: ii.width, h: ii.height, bytes: ii.size, mime: ii.mime, license: strip(m.LicenseShortName?.value), artist: strip(m.Artist?.value) || 'Auteur inconnu', page: ii.descriptionurl };
     }
   }
-  return out;
 }
+const BAD = /map|logo|flag|icon|diagram|plan[_ .]|coat|locator|stamp|poster|drawing|painting|calligraph|screenshot|schema|sketch|render|banknote|coin/i;
+const good = (f) => { const i = info[f]; return i && i.mime === 'image/jpeg' && i.w >= 700 && FREE_LICENSE.test(i.license) && !BAD.test(f); };
 
+// ---- lecture de la banque
 const cities = ['makkah', 'madinah'];
 const banks = {};
 for (const c of cities) banks[c] = JSON.parse(await readFile(new URL(`../web/bank/${c}.json`, import.meta.url), 'utf8'));
-const all = cities.flatMap((c) => banks[c].places);
+const byId = {};
+for (const c of cities) for (const p of banks[c].places) byId[p.id] = p;
 
-const wdIds = [...new Set(all.filter((p) => p.wd).map((p) => p.wd))];
-const wikiTitle = (p) => /wikipedia\.org\/wiki\//.test(p.source?.url || '') ? decodeURIComponent(p.source.url.split('/wiki/')[1]) : null;
-const wpTitles = [...new Set([...all.filter((p) => p.src === 'curated'), ...PLACES].map(wikiTitle).filter(Boolean))];
-const byWd = wdIds.length ? await wikidataImages(wdIds) : {};
-const byWp = wpTitles.length ? await wikipediaImages(wpTitles) : {};
-const fileOf = (p) => commonsFile(p.commons) || byWd[p.wd] || (p.src === 'curated' && byWp[decodeURIComponent((p.source?.url || '').split('/wiki/')[1] || '')]) || null;
+// ---- lieux principaux (fiches data.js + lieux demandés)
+const targets = [
+  ...PLACES.map((p) => ({ id: p.id, city: p.city, wp: WP_FOR_CURATED[p.id] || {}, extra: false })),
+  ...EXTRA.map((e) => ({ ...e, extra: true }))
+];
+const ORDER = ['black-stone', 'maqam', 'safa-marwa', 'masaa', 'zamzam', 'hira', 'nour', 'thawr', 'jinn', 'taneem', 'mualla', 'jamarat', 'rahma', 'muzdalifah', 'mina', 'arafat', 'kaaba', 'haram',
+  'green-dome', 'rawdah', 'quba', 'qiblatayn', 'ghamama', 'jumuah', 'uthman-well', 'seven-mosques', 'hejaz-station', 'uhud', 'baqi', 'nabawi'];
+targets.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
 
-const curatedFileOf = (p) => { const title = wikiTitle(p); return title ? byWp[title] || null : null; };
-const files = [...new Set([...all.map(fileOf), ...PLACES.map(curatedFileOf)].filter(Boolean))];
-const info = await fileInfo(files);
+const usedFile = new Map(), usedHash = new Map();
 await mkdir(new URL('../web/photos/', import.meta.url), { recursive: true });
-let kept = 0, refused = 0;
-const done = {};
-for (const p of all) {
-  const f = fileOf(p); if (!f) continue;
-  const i = info[f];
-  if (!i || !FREE_LICENSE.test(i.license)) { refused++; continue; }
-  const name = 'p' + createHash('sha1').update(f).digest('hex').slice(0, 20) + '.jpg';
-  if (!done[f]) {
-    try {
-      const r = await fetch(i.url, { headers: UA, signal: AbortSignal.timeout(60000) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      await writeFile(new URL(`../web/photos/${name}`, import.meta.url), Buffer.from(await r.arrayBuffer()));
-      done[f] = name; await new Promise((r2) => setTimeout(r2, 300));
-    } catch (e) { console.log('photo ignorée', f, e.message); continue; }
-  }
-  p.photo = 'photos/' + done[f]; p.credit = { artist: i.artist, license: i.license, page: i.page }; kept++;
+const report = { at: new Date().toISOString(), places: {}, unresolved: [], duplicatesRefused: [] };
+let seq = 0;
+
+async function saveFile(f, owner) {
+  if (usedFile.has(f)) { report.duplicatesRefused.push(`${f} (déjà pour ${usedFile.get(f)}, refusé pour ${owner})`); return null; }
+  const i = info[f]; const raw = await get(i.url, true); if (!raw) return null;
+  const tmp = new URL(`../web/photos/tmp${seq++}.jpg`, import.meta.url);
+  await writeFile(tmp, raw);
+  try { execFileSync('convert', [tmp.pathname, '-auto-orient', '-resize', '880x880>', '-strip', '-interlace', 'Plane', '-quality', '72', tmp.pathname]); } catch { /* garde l'original */ }
+  const bytes = await readFile(tmp); await unlink(tmp); const h = createHash('sha1').update(bytes).digest('hex');
+  if (usedHash.has(h)) { report.duplicatesRefused.push(`${f} : contenu identique à ${usedHash.get(h)} (refusé pour ${owner})`); return null; }
+  const name = 'p' + h.slice(0, 16) + '.jpg';
+  await writeFile(new URL(`../web/photos/${name}`, import.meta.url), bytes);
+  usedFile.set(f, owner); usedHash.set(h, f);
+  return { path: 'photos/' + name, artist: i.artist, license: i.license, page: i.page, title: f, hash: h };
 }
 
-async function commonsSearch(query) {
-  const params = new URLSearchParams({ action: 'query', format: 'json', list: 'search', srnamespace: '6', srlimit: '12', srsearch: query });
-  const d = await j(API + '?' + params);
-  return (d.query?.search || []).map((x) => x.title).filter(Boolean);
+for (const t of targets) {
+  const rep = report.places[t.id] = { city: t.city, resolved: null, qid: null, category: null, photos: 0 };
+  // 1. élément Wikidata : titre candidat valide ET situé dans la zone de la ville (sinon rejeté)
+  let ent = null, qid = null;
+  for (const lang of ['en', 'ar', 'fr']) for (const title of t.wp[lang] || []) {
+    const r = await qidOf(lang, title); if (!r) continue;
+    const e = (await entities([r.qid]))[r.qid];
+    if (e.coord && !inBox(t.city, e.coord)) { say(`REJET ${t.id} : ${lang}:${r.title} (${r.qid}) hors de la zone ${t.city}`); continue; }
+    ent = e; qid = r.qid; rep.resolved = `${lang}:${r.title}`; break;
+  }
+  if (!ent && !(t.commonsSearch || []).length) { report.unresolved.push(t.id); say(`NON RÉSOLU ${t.id}`); continue; }
+  rep.qid = qid; rep.category = ent?.cat || null;
+  // 2. enregistrement du lieu (nouveaux lieux : coordonnées, textes et source viennent de Wikidata/Wikipédia)
+  let rec = byId['lm-' + t.id];
+  if (t.extra && !rec && ent) {
+    const desc = {};
+    for (const l of ['ar', 'fr', 'en']) if (ent.titles[l]) { const x = await extract(l, ent.titles[l]); if (x) desc[l] = x; }
+    rec = { id: 'lm-' + t.id, cat: 'landmarks', sub: t.kind, name: t.name, desc, src: 'curated',
+      source: { name: 'Wikipédia / Wikidata (texte CC BY-SA 4.0)', url: `https://www.wikidata.org/wiki/${qid}` }, consulted: CONSULTED, verified: !!ent.coord };
+    if (ent.coord) { rec.lat = +ent.coord[0].toFixed(6); rec.lon = +ent.coord[1].toFixed(6); }
+    banks[t.city].places.push(rec); byId[rec.id] = rec;
+  }
+  if (!rec) { report.unresolved.push(t.id + ' (sans fiche)'); continue; }
+  if (rec.lat == null && ent?.coord && inBox(t.city, ent.coord)) { rec.lat = +ent.coord[0].toFixed(6); rec.lon = +ent.coord[1].toFixed(6); rec.approx = true; rec.coordSource = `Wikidata ${qid}`; }
+  // 3. candidats photo, par ordre de fiabilité éditoriale
+  let cand = [];
+  if (ent?.p18) cand.push(ent.p18);
+  if (ent) for (const lang of ['en', 'ar', 'fr']) if (ent.titles[lang]) cand.push(...await articleImages(lang, ent.titles[lang]));
+  cand = [...new Set(cand)];
+  await fileInfo(cand);
+  let pool = cand.filter(good);
+  if (ent?.cat && pool.length < MAX_PER_PLACE) {
+    const cf = [...new Set(await categoryFiles(ent.cat))].filter((f) => !cand.includes(f));
+    await fileInfo(cf);
+    const extra = cf.filter(good).filter((f) => info[f].w >= 1200 && info[f].w / info[f].h >= 1.15 && info[f].w / info[f].h <= 2.4).sort((a, b) => info[b].bytes - info[a].bytes);
+    pool.push(...extra);
+  }
+  if (pool.length < 3 && (t.commonsSearch || []).length) {
+    for (const s of t.commonsSearch) { const sf = await searchFiles(s); await fileInfo(sf); pool.push(...sf.filter(good)); }
+  }
+  // 4. téléchargement
+  const photos = [];
+  for (const f of pool) { if (photos.length >= MAX_PER_PLACE) break; const ph = await saveFile(f, t.id); if (ph) photos.push(ph); await sleep(400); }
+  if (photos.length) {
+    rec.photos = photos.map(({ hash, ...r }) => r); rec.photo = photos[0].path;
+    rec.credit = { artist: photos[0].artist, license: photos[0].license, page: photos[0].page };
+  }
+  rep.photos = photos.length; rep.files = photos.map((p) => p.title);
+  say(`${t.id} : ${rep.resolved || 'recherche Commons'} ${qid || ''} catégorie=${rep.category || '-'} → ${photos.length} photo(s)`);
 }
 
-// Aucune photo illustrative n'est copiée sur plusieurs lieux : chaque fiche conserve
-// uniquement sa photo propre issue de Commons/Wikidata, sinon elle reste sans photo.
-// Photos propres aux fiches principales : recherche Commons individualisée si Wikipédia
-// ne fournit pas d'image. Une même image n'est jamais attribuée à deux lieux différents.
-const curatedPhotos = {};
-const usedCuratedFiles = new Set();
-for (const p of PLACES) {
-  let f = curatedFileOf(p);
-  let i = f ? info[f] : null;
-  if (!i || !FREE_LICENSE.test(i.license) || usedCuratedFiles.has(f)) {
-    const cityLabel = p.city === 'makkah' ? 'Mecca Saudi Arabia' : 'Medina Saudi Arabia';
-    const candidates = await commonsSearch(`filetype:bitmap "${p.text.en.name}" ${cityLabel}`);
-    const metas = await fileInfo(candidates);
-    f = candidates.find((candidate) => metas[candidate] && FREE_LICENSE.test(metas[candidate].license) && !usedCuratedFiles.has(candidate));
-    i = f ? metas[f] : null;
-  }
-  if (!f || !i || !FREE_LICENSE.test(i.license) || usedCuratedFiles.has(f)) {
-    console.log('aucune photo propre et libre trouvée :', p.id);
-    continue;
-  }
-  const name = 'p' + createHash('sha1').update(f).digest('hex').slice(0, 20) + '.jpg';
-  if (!done[f]) {
-    try {
-      const r = await fetch(i.url, { headers: UA, signal: AbortSignal.timeout(60000) });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      await writeFile(new URL('../web/photos/' + name, import.meta.url), Buffer.from(await r.arrayBuffer()));
-      done[f] = name;
-    } catch (e) { console.log('photo du lieu ignorée', p.id, e.message); continue; }
-  }
-  usedCuratedFiles.add(f);
-  curatedPhotos[p.id] = { path: 'photos/' + done[f], credit: i.artist, license: i.license, page: i.page };
+// ---- autres lieux (hôtels, etc.) : une photo seulement si OpenStreetMap la relie à Commons ou Wikidata
+const others = cities.flatMap((c) => banks[c].places).filter((p) => !p.id.startsWith('lm-') && (p.commons || p.wd));
+const wdEnt = await entities([...new Set(others.filter((p) => p.wd).map((p) => p.wd))]);
+let otherKept = 0;
+for (const p of others) {
+  const f = commonsFile(p.commons) || wdEnt[p.wd]?.p18; if (!f) continue;
+  await fileInfo([f]); if (!good(f)) continue;
+  const ph = await saveFile(f, p.id); if (!ph) continue;
+  const { hash, ...r } = ph; p.photos = [r]; p.photo = ph.path; p.credit = { artist: ph.artist, license: ph.license, page: ph.page }; otherKept++;
 }
-await writeFile(new URL('../web/curated-photos.json', import.meta.url), JSON.stringify(curatedPhotos, null, 2));
-console.log('photos des fiches principales : ' + Object.keys(curatedPhotos).length + '/' + PLACES.length);
 
 for (const c of cities) await writeFile(new URL(`../web/bank/${c}.json`, import.meta.url), JSON.stringify(banks[c]));
-console.log(`photos intégrées : ${kept} ; refusées (licence non libre ou absente) : ${refused}`);
+
+// ---- contrôles et rapport
+const files = (await readdir(new URL('../web/photos/', import.meta.url))).filter((f) => /^p[0-9a-f]+\.jpg$/.test(f));
+let bytes = 0; for (const f of files) bytes += (await stat(new URL(`../web/photos/${f}`, import.meta.url))).size;
+const landmarks = cities.flatMap((c) => banks[c].places).filter((p) => p.id.startsWith('lm-'));
+const withPhoto = landmarks.filter((p) => p.photo), without = landmarks.filter((p) => !p.photo).map((p) => p.id);
+const all = cities.flatMap((c) => banks[c].places).filter((p) => p.photos);
+const refs = all.flatMap((p) => p.photos.map((x) => x.path));
+const missingFiles = refs.filter((r) => !files.includes(r.replace('photos/', '')));
+const dupRefs = refs.length - new Set(refs).size;
+const lines = [
+  `RAPPORT PHOTOS ${report.at}`,
+  `Lieux principaux : ${landmarks.length} ; avec photo : ${withPhoto.length} ; sans photo : ${without.length}`,
+  `Photos uniques dans web/photos : ${files.length} (${(bytes / 1048576).toFixed(1)} Mo) ; références dans la banque : ${refs.length} ; références en double : ${dupRefs} ; fichiers manquants : ${missingFiles.length}`,
+  `Photos d'autres lieux (liées par OpenStreetMap) : ${otherKept}`,
+  `Doublons refusés pendant la construction : ${report.duplicatesRefused.length}`,
+  '', 'Lieux sans photo : ' + (without.join(', ') || 'aucun'), 'Non résolus : ' + (report.unresolved.join(', ') || 'aucun'), '',
+  ...Object.entries(report.places).map(([id, r]) => `${id}\t${r.photos} photo(s)\t${r.resolved || '-'}\t${r.qid || '-'}\tcatégorie ${r.category || '-'}`),
+  '', 'Doublons refusés :', ...report.duplicatesRefused, '', 'Journal :', ...log];
+await writeFile(new URL('../photo-report.txt', import.meta.url), lines.join('\n') + '\n');
+await writeFile(new URL('../photo-report.json', import.meta.url), JSON.stringify({ ...report, landmarks: landmarks.length, withPhoto: withPhoto.length, without, uniquePhotos: files.length, dupRefs, missingFiles }, null, 1));
+console.log(lines.slice(0, 8).join('\n'));
+process.exit(0);
