@@ -41,5 +41,11 @@ jobs:
           cp build/rafiq-al-haramain-test.apk Rafiq-Al-Haramain.apk
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest Rafiq-Al-Haramain.apk bank-report.txt --title "Rafiq Al Haramain" --notes "APK de test signé avec une clé de test. Voir bank-report.txt."
+      - name: Publier le rapport sur la branche build-report
+        if: always()
+        run: |
+          mkdir -p /tmp/rep && cp bank-report.txt apk-content.txt /tmp/rep/ 2>/dev/null || true
+          echo "run: ${{ github.run_id }} commit: ${{ github.sha }} statut: ${{ job.status }}" > /tmp/rep/run.txt
+          cd /tmp/rep && git init -q -b build-report && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "rapport de construction" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-report
       - uses: actions/upload-artifact@v4
         with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\nbank-report.txt" }
