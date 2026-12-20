@@ -22,7 +22,7 @@ export const WP_FOR_CURATED = {
   arafat: { en: ['Mount Arafat'], ar: ['عرفة'] },
   muzdalifah: { en: ['Muzdalifah'], ar: ['مزدلفة'], cat: ['Muzdalifah'], search: ['Muzdalifah'] },
   nabawi: { en: ['Prophet\'s Mosque'], ar: ['المسجد النبوي'] },
-  rawdah: { en: ['Riyad ul Jannah', 'Rawdah Sharif'], ar: ['الروضة الشريفة'], cat: ['Riyad ul Jannah', 'Rawdah (Medina)'], search: ['Rawdah Prophet\'s Mosque', 'Riyad ul Jannah'], must: 'rawd|riyad|jannah|روضة' },
+  rawdah: { en: ['Riyad ul Jannah', 'Rawdah Sharif'], ar: ['الروضة الشريفة'], cat: ['Al-Masjid an-Nabawi', 'Interior of Masjid al-Nabawi'], search: ['Rawdah Prophet\'s Mosque', 'Riyad ul Jannah'], files: ['File:Al-Rawda.JPG', 'File:Rawdah by Uleke.jpg', 'File:The Rawda in the Prophet\'s Mosque (2022) (1).jpg'], must: 'rawd|rawda|riyad|jannah|روضة' },
   quba: { en: ['Quba Mosque'], ar: ['مسجد قباء'] },
   qiblatayn: { en: ['Masjid al-Qiblatayn'], ar: ['مسجد القبلتين'] },
   ghamama: { en: ['Mosque of Al-Ghamama'], ar: ['مسجد الغمامة'] },
@@ -33,7 +33,7 @@ export const WP_FOR_CURATED = {
 const L = (ar, fr, en) => ({ ar, fr, en });
 export const EXTRA = [
   { id: 'black-stone', city: 'makkah', kind: 'religious', name: L('الحجر الأسود', 'La Pierre noire', 'The Black Stone'), wp: { en: ['Black Stone'], ar: ['الحجر الأسود'] } },
-  { id: 'masaa', city: 'makkah', kind: 'religious', name: L('المسعى', 'Al-Mas\'a (couloir du Sa\'i)', 'Al-Mas\'a (Sa\'i gallery)'), wp: { en: ['Sa\'i (Islam)', 'Sa\'i'], ar: ['المسعى', 'السعي'] }, noArticle: true, cat: ['Al-Mas\'a', 'Sa\'i', 'Masa (Mecca)'], commonsSearch: ['Masa Masjid al-Haram', 'Sai Safa Marwa gallery Mecca', 'Mas\'a Mecca Sa\'i gallery'], must: 'mas.?a|sa.?[iy]|sa.?ee|safa|marwa|صفا|مسعى|سعي' },
+  { id: 'masaa', city: 'makkah', kind: 'religious', name: L('المسعى', 'Al-Mas\'a (couloir du Sa\'i)', 'Al-Mas\'a (Sa\'i gallery)'), wp: { en: ['Sa\'i (Islam)', 'Sa\'i'], ar: ['المسعى', 'السعي'] }, noArticle: true, cat: ['Mas\'a', 'Sa\'yee', 'Masjid al-Haram'], files: ['File:Mas\'aa2.jpg', 'File:Mas\'aa3.jpg', 'File:بداية السعي.jpg'], commonsSearch: ['Masa Masjid al-Haram', 'Sai Safa Marwa gallery Mecca', 'Mas\'a Mecca Sa\'i gallery'], must: 'mas.?a|sa.?[iy]|sa.?ee|safa|marwa|صفا|مسعى|سعي' },
   { id: 'hira', city: 'makkah', kind: 'historical', name: L('غار حراء', 'Grotte de Hira', 'Cave of Hira'), wp: { en: ['Cave of Hira'], ar: ['غار حراء'] } },
   { id: 'jinn', city: 'makkah', kind: 'religious', name: L('مسجد الجن', 'Mosquée al-Jinn', 'Masjid al-Jinn'), wp: { en: ['Masjid al-Jinn', 'Al-Jinn Mosque'], ar: ['مسجد الجن'] } },
   { id: 'taneem', city: 'makkah', kind: 'religious', name: L('مسجد التنعيم (مسجد عائشة)', 'Mosquée at-Tan\'im (Aïcha)', 'Masjid at-Tan\'im (Aisha)'), wp: { en: ['Masjid Aisha', 'Masjid al-Tan\'im'], ar: ['مسجد التنعيم', 'مسجد عائشة'] } },
