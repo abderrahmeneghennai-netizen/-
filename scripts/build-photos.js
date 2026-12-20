@@ -85,69 +85,26 @@ for (const p of all) {
   p.photo = 'photos/' + done[f]; p.credit = { artist: i.artist, license: i.license, page: i.page }; kept++;
 }
 
-// Photos de remplacement par catégorie et par ville : une photo illustrative réutilisable
-// lorsque Commons/Wikidata ne fournit pas de photo propre au lieu. Maximum 1 photo par catégorie/ville.
-const categoryTerms = {
-  landmarks: 'Mecca Medina holy sites architecture',
-  mosques: 'mosque architecture',
-  hotels: 'hotel building',
-  restaurants: 'restaurant dining',
-  medical: 'hospital building',
-  pharmacy: 'pharmacy building',
-  transport: 'public transport station',
-  toilets: 'public restroom facility',
-  water: 'drinking water fountain'
-};
-async function commonsSearch(query) {
-  const params = new URLSearchParams({
-    action: 'query', format: 'json', list: 'search',
-    srnamespace: '6', srlimit: '8', srsearch: query
-  });
-  const d = await j(`${API}?${params}`);
-  return (d.query?.search || []).map(x => x.title).filter(Boolean);
-}
-async function downloadLicensed(file, meta) {
-  if (!meta || !FREE_LICENSE.test(meta.license)) return null;
-  const name = 'p' + createHash('sha1').update(file).digest('hex').slice(0, 20) + '.jpg';
-  try {
-    const r = await fetch(meta.url, { headers: UA, signal: AbortSignal.timeout(60000) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    await writeFile(new URL(`../web/photos/${name}`, import.meta.url), Buffer.from(await r.arrayBuffer()));
-    return { name, credit: { artist: meta.artist, license: meta.license, page: meta.page } };
-  } catch (e) { console.log('photo illustrative ignorée', file, e.message); return null; }
-}
-let illustrative = 0;
-for (const city of cities) {
-  const missingByCat = [...new Set(banks[city].places.filter(p => !p.photo).map(p => p.cat))];
-  for (const cat of missingByCat) {
-    const term = categoryTerms[cat];
-    if (!term) continue;
-    const query = `filetype:bitmap ${term} ${city === 'makkah' ? 'Mecca Saudi Arabia' : 'Medina Saudi Arabia'}`;
-    const candidates = await commonsSearch(query);
-    if (!candidates.length) continue;
-    const metas = await fileInfo(candidates);
-    let selected = null;
-    for (const file of candidates) {
-      const downloaded = await downloadLicensed(file, metas[file]);
-      if (downloaded) { selected = { file, ...downloaded }; break; }
-    }
-    if (!selected) continue;
-    for (const p of banks[city].places) {
-      if (p.cat === cat && !p.photo) {
-        p.photo = 'photos/' + selected.name;
-        p.photo_kind = 'illustrative';
-        p.credit = selected.credit;
-        illustrative++;
-      }
-    }
-    console.log(city, cat, 'photo illustrative partagée');
-  }
-}
-// Photos des fiches principales affichées dans l'écran « Lieux ».
+// Aucune photo illustrative n'est copiée sur plusieurs lieux : chaque fiche conserve
+// uniquement sa photo propre issue de Commons/Wikidata, sinon elle reste sans photo.
+// Photos propres aux fiches principales : recherche Commons individualisée si Wikipédia
+// ne fournit pas d'image. Une même image n'est jamais attribuée à deux lieux différents.
 const curatedPhotos = {};
+const usedCuratedFiles = new Set();
 for (const p of PLACES) {
-  const f = curatedFileOf(p), i = f && info[f];
-  if (!f || !i || !FREE_LICENSE.test(i.license)) continue;
+  let f = curatedFileOf(p);
+  let i = f ? info[f] : null;
+  if (!i || !FREE_LICENSE.test(i.license) || usedCuratedFiles.has(f)) {
+    const cityLabel = p.city === 'makkah' ? 'Mecca Saudi Arabia' : 'Medina Saudi Arabia';
+    const candidates = await commonsSearch(`filetype:bitmap "${p.text.en.name}" ${cityLabel}`);
+    const metas = await fileInfo(candidates);
+    f = candidates.find((candidate) => metas[candidate] && FREE_LICENSE.test(metas[candidate].license) && !usedCuratedFiles.has(candidate));
+    i = f ? metas[f] : null;
+  }
+  if (!f || !i || !FREE_LICENSE.test(i.license) || usedCuratedFiles.has(f)) {
+    console.log('aucune photo propre et libre trouvée :', p.id);
+    continue;
+  }
   const name = 'p' + createHash('sha1').update(f).digest('hex').slice(0, 20) + '.jpg';
   if (!done[f]) {
     try {
@@ -157,10 +114,11 @@ for (const p of PLACES) {
       done[f] = name;
     } catch (e) { console.log('photo du lieu ignorée', p.id, e.message); continue; }
   }
+  usedCuratedFiles.add(f);
   curatedPhotos[p.id] = { path: 'photos/' + done[f], credit: i.artist, license: i.license, page: i.page };
 }
 await writeFile(new URL('../web/curated-photos.json', import.meta.url), JSON.stringify(curatedPhotos, null, 2));
 console.log('photos des fiches principales : ' + Object.keys(curatedPhotos).length + '/' + PLACES.length);
-console.log(`photos illustratives attribuées : ${illustrative}`);
+
 for (const c of cities) await writeFile(new URL(`../web/bank/${c}.json`, import.meta.url), JSON.stringify(banks[c]));
 console.log(`photos intégrées : ${kept} ; refusées (licence non libre ou absente) : ${refused}`);
