@@ -85,6 +85,12 @@ for (const p of all) {
   p.photo = 'photos/' + done[f]; p.credit = { artist: i.artist, license: i.license, page: i.page }; kept++;
 }
 
+async function commonsSearch(query) {
+  const params = new URLSearchParams({ action: 'query', format: 'json', list: 'search', srnamespace: '6', srlimit: '12', srsearch: query });
+  const d = await j(API + '?' + params);
+  return (d.query?.search || []).map((x) => x.title).filter(Boolean);
+}
+
 // Aucune photo illustrative n'est copiée sur plusieurs lieux : chaque fiche conserve
 // uniquement sa photo propre issue de Commons/Wikidata, sinon elle reste sans photo.
 // Photos propres aux fiches principales : recherche Commons individualisée si Wikipédia
