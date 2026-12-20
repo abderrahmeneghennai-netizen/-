@@ -1,6 +1,7 @@
 // Ajoute à la banque les photos Wikimedia Commons à licence libre (CC0, CC BY, CC BY-SA, domaine public).
 // Chaque photo est copiée dans web/photos/ (donc dans l'APK) avec son auteur et sa licence.
 //   node scripts/build-photos.js   (internet requis ; à lancer après build-bank.js)
+import { createHash } from 'node:crypto';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { FREE_LICENSE, commonsFile } from '../web/lib.js';
 
@@ -9,7 +10,13 @@ const API = 'https://commons.wikimedia.org/w/api.php';
 const WD = 'https://www.wikidata.org/w/api.php';
 const strip = (h) => String(h || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
 const chunk = (a, n) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
-const j = async (url) => { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error('HTTP ' + r.status + ' ' + url); return r.json(); };
+const j = async (url) => {
+  for (let i = 0; i < 4; i++) {
+    try { const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(60000) }); if (r.ok) return await r.json(); console.log('HTTP', r.status); } catch (e) { console.log(e.message); }
+    await new Promise((ok) => setTimeout(ok, 3000 * (i + 1)));
+  }
+  console.log('requête abandonnée :', url.slice(0, 90)); return {};   // jamais bloquant
+};
 
 async function wikidataImages(ids) {           // Q-id -> "File:..." (propriété P18)
   const out = {};
@@ -63,7 +70,7 @@ for (const p of all) {
   const f = fileOf(p); if (!f) continue;
   const i = info[f];
   if (!i || !FREE_LICENSE.test(i.license)) { refused++; continue; }
-  const name = 'p' + Buffer.from(f).toString('base64url').slice(0, 40) + '.jpg';
+  const name = 'p' + createHash('sha1').update(f).digest('hex').slice(0, 20) + '.jpg';
   if (!done[f]) {
     try {
       const r = await fetch(i.url, { headers: UA, signal: AbortSignal.timeout(60000) });

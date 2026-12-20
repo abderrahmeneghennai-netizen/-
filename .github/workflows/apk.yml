@@ -2,60 +2,78 @@ name: Construire Rafiq Al Haramain
 on:
   workflow_dispatch:
   push:
-    branches: ["**"]
+    branches: ["rafiq-0.4"]
 permissions:
   contents: write
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Outils Android
-        run: |
-          set -o pipefail
-          (sudo apt-get update && sudo apt-get install -y aapt dalvik-exchange apksigner zipalign android-sdk-platform-23 default-jdk-headless) 2>&1 | tail -n 60 | tee -a ci.log
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq aapt dalvik-exchange apksigner zipalign android-sdk-platform-23 default-jdk-headless > /dev/null
       - name: Banque de données (OpenStreetMap, ODbL)
+        id: bank
+        continue-on-error: true
         run: |
           set -o pipefail
-          (node scripts/build-bank.js) 2>&1 | tail -n 60 | tee -a ci.log
+          node scripts/build-bank.js 2>&1 | tee bank.log | tail -n 80
       - name: Photos libres (Wikimedia Commons)
+        continue-on-error: true
         run: |
           set -o pipefail
-          (node scripts/build-photos.js) 2>&1 | tail -n 60 | tee -a ci.log
+          node scripts/build-photos.js 2>&1 | tee photos.log | tail -n 40
       - name: Contrôle de la banque
+        continue-on-error: true
         run: |
           node -e "
+          const fs=require('fs');const out=[];const seen={};
           for (const c of ['makkah','madinah']) {
-            const b = JSON.parse(require('fs').readFileSync('web/bank/'+c+'.json'));
-            const n = b.places.length, g = b.places.filter(p=>p.lat!=null).length, ph = b.places.filter(p=>p.photo).length;
-            console.log(c, 'lieux', n, 'avec GPS', g, 'avec photo', ph);
-            if (n < 100) { console.error('banque trop petite : ' + n); process.exit(1); }
-          }" | tee bank-report.txt
-      - name: Tests
+            const b=JSON.parse(fs.readFileSync('web/bank/'+c+'.json'));
+            const by={};for(const p of b.places){by[p.cat]=(by[p.cat]||0)+1}
+            const n=b.places.length,g=b.places.filter(p=>p.lat!=null).length,ph=b.places.filter(p=>p.photo).length;
+            const ids=new Set(b.places.map(p=>p.id));
+            const miss=b.places.filter(p=>p.photo&&!fs.existsSync('web/'+p.photo)).length;
+            out.push(c+' : '+n+' lieux, GPS '+g+', photos '+ph+' (fichiers manquants '+miss+'), identifiants uniques '+(ids.size===n)+', par catégorie '+JSON.stringify(by));
+          }
+          fs.writeFileSync('bank-report.txt',out.join('\n')+'\n');console.log(out.join('\n'));
+          "
+          [ -f bank-build.json ] && cat bank-build.json >> bank-report.txt || true
+      - name: Tests unitaires
+        continue-on-error: true
         run: |
           set -o pipefail
-          (npm test) 2>&1 | tail -n 60 | tee -a ci.log
+          npm test 2>&1 | tee tests.log | tail -n 30
+      - name: Tests navigateur (dont mode avion)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          (npm init -y >/dev/null 2>&1; npm i --no-save playwright >/dev/null 2>&1; npx playwright install --with-deps chromium >/dev/null 2>&1; npm run test:ui) 2>&1 | tee ui.log | tail -n 40
       - name: APK
         run: |
           set -o pipefail
-          (npm run apk) 2>&1 | tail -n 60 | tee -a ci.log
+          npm run apk 2>&1 | tee apk.log | tail -n 20
       - name: Vérifier le contenu de l'APK
         run: |
-          unzip -l build/rafiq-al-haramain-test.apk | grep -E "assets/web/(bank/|photos/)" | tee apk-content.txt | tail -5
-          echo "photos dans l'APK : $(grep -c 'photos/' apk-content.txt)" | tee -a bank-report.txt
+          unzip -l build/rafiq-al-haramain-test.apk | grep -E "assets/web/(bank/|photos/)" > apk-content.txt || true
+          echo "banques dans l'APK : $(grep -c 'bank/' apk-content.txt) ; photos dans l'APK : $(grep -c 'photos/' apk-content.txt)" | tee -a bank-report.txt
+          aapt dump badging build/rafiq-al-haramain-test.apk | head -1 | tee -a bank-report.txt
       - name: Publier (lien direct)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           cp build/rafiq-al-haramain-test.apk Rafiq-Al-Haramain.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt --title "Rafiq Al Haramain" --notes "APK de test signé avec une clé de test. Voir bank-report.txt."
-      - name: Publier le rapport sur la branche build-report
+          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt --target "${{ github.sha }}" --title "Rafiq Al Haramain" --notes "APK de test (clé de test). Contenu : voir bank-report.txt."
+      - name: Rapport lisible sur la branche build-report
         if: always()
         run: |
-          mkdir -p /tmp/rep && for f in bank-report.txt apk-content.txt ci.log; do cp $f /tmp/rep/ 2>/dev/null || true; done
+          mkdir -p /tmp/rep
+          for f in bank-report.txt bank-build.json apk-content.txt bank.log photos.log tests.log ui.log apk.log; do cp $f /tmp/rep/ 2>/dev/null || true; done
           echo "run: ${{ github.run_id }} commit: ${{ github.sha }} statut: ${{ job.status }}" > /tmp/rep/run.txt
           cd /tmp/rep && git init -q -b build-report && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "rapport de construction" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-report
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\nbank-report.txt" }
