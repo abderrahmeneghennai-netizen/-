@@ -31,6 +31,16 @@ const MOCK = { at: '2026-12-20', places: [
   await ok('fiche : coordonnées GPS, source, avertissement non vérifié', async () => { await p.click('.pcard >> nth=0'); await p.waitForSelector('code'); assert.match(await p.locator('code').innerText(), /24\.469000, 39\.611500/); assert.ok(await p.locator('.warn').count() >= 1); });
   await ok('favori conservé après rechargement', async () => { await p.click('[data-act=fav]'); await p.reload(); await p.waitForSelector('.dest, .top'); await p.click('nav [data-tab=favs]'); await p.waitForSelector('nav [data-tab=favs].on'); const n = await p.locator('.pcard').count(); assert.equal(n, 1, 'favs=' + n + ' ' + (await p.evaluate(() => localStorage.getItem('rafiq.favs'))) + ' ' + p.url()); });
   await ok('avis local : enregistré, moyenne, étiqueté “sur cet appareil”', async () => { await p.click('.pcard'); await p.waitForSelector('form[data-review]'); await p.click('.rate label:nth-child(4)'); await p.fill('[name=text]', 'Très bien'); await p.click('form[data-review] button'); const t = await p.locator('main').innerText(); assert.match(t, /Très bien/); assert.match(t, /appareil/); });
+  await ok('les lieux des catégories ouvrent Google Maps directement', async () => {
+    await p.goto('http://localhost:8099/#list/madinah/hotels');
+    await p.waitForSelector('.place-result .maplink');
+    const href = await p.locator('.place-result .maplink').first().getAttribute('href');
+    assert.match(href, /^https:\/\/www\\.google\\.com\/maps\/search\\/\\?api=1&query=/);
+    assert.equal(await p.locator('.place-result .maplink').count(), 2);
+    await p.goto('http://localhost:8099/#list/madinah/toilets');
+    await p.waitForSelector('.place-result .maplink');
+    assert.match(await p.locator('.place-result .maplink').first().getAttribute('href'), /google\\.com\\/maps/);
+  });
   await ok('lieu documenté avec photo + crédit de licence', async () => { await p.goto('http://localhost:8099/#place/lm-nabawi'); await p.waitForSelector('img.photo'); assert.match(await p.locator('main').innerText(), /CC BY-SA 4\.0/); assert.match(await p.locator('.badge').innerText(), /Documenté/); });
   await ok('lieu sans photo : repère de catégorie, aucune image inventée', async () => { await p.goto('http://localhost:8099/#place/osm-n1'); await p.waitForSelector('.photo.ph'); assert.equal(await p.locator('img.photo').count(), 0); });
   await ok('ajout au programme', async () => { await p.click('[data-act=plan-add]'); await p.fill('#editor [name=date]', '2027-02-10'); await p.click('#editor [value=save]'); await p.click('nav [data-tab=plan]'); await p.waitForSelector('nav [data-tab=plan].on'); assert.ok(await p.locator('.day').count() >= 1, (await p.locator('main').innerText()).replace(/\n/g, '|') + (await p.evaluate(() => localStorage.getItem('rafiq.plan')))); });
