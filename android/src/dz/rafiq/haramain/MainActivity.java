@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
       @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
         if (Build.VERSION.SDK_INT >= 23 && checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
           geoCb = cb; geoOrigin = origin;
-          requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 1);
+          requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 1);
         } else cb.invoke(origin, true, false);
       }
     });
@@ -78,7 +78,12 @@ public class MainActivity extends Activity {
   }
 
   @Override public void onRequestPermissionsResult(int code, String[] p, int[] g) {
-    if (geoCb != null) { geoCb.invoke(geoOrigin, g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED, false); geoCb = null; }
+    if (geoCb != null) {
+      boolean granted = false;
+      for (int result : g) if (result == PackageManager.PERMISSION_GRANTED) granted = true;
+      geoCb.invoke(geoOrigin, granted, false);
+      geoCb = null; geoOrigin = null;
+    }
   }
 
   @Override public void onBackPressed() { if (web.canGoBack()) web.goBack(); else super.onBackPressed(); }
