@@ -38,9 +38,17 @@ async function loadBank() {
 const all = () => CITIES.flatMap((c) => (S.bank[c]?.places || []).map((p) => (p.city = c, p)));
 const place = (id) => all().find((p) => p.id === id);
 const center = (city) => { const m = MOSQUES[city]; return { lat: m[0], lon: m[1] }; };
+// لا نعتمد GPS كمرجع لأماكن مكة أو المدينة إلا إذا كان المستخدم داخل نطاق المدينة.
+const CITY_RADIUS_M = 35000;
+const cityDistance = (city) => S.pos ? distanceM([S.pos.lat, S.pos.lon], MOSQUES[city]) : Infinity;
+const detectedCity = () => {
+  if (!S.pos) return null;
+  const nearest = CITIES.map((city) => ({ city, distance: cityDistance(city) })).sort((a, b) => a.distance - b.distance)[0];
+  return nearest && nearest.distance <= CITY_RADIUS_M ? nearest.city : null;
+};
 const distOf = (p) => {
   if (p.lat == null) return null;
-  const o = S.pos || center(p.city);
+  const o = detectedCity() === p.city ? S.pos : center(p.city);
   return distanceM([o.lat, o.lon], [p.lat, p.lon]);
 };
 const catCount = (city, cat) => (S.bank[city]?.places || []).filter((p) => p.cat === cat).length;
@@ -67,7 +75,7 @@ function placeCard(p) {
   const d = distOf(p), fav = S.favs.includes(p.id);
   return `<article class="place-result"><a class="pcard" href="#place/${esc(p.id)}">${thumb(p)}<div class="pbody"><h3>${esc(nm(p))}</h3>
     <p class="meta">${esc(t(p.sub) !== p.sub ? t(p.sub) : t(p.cat))}${p.sector ? ' · ' + esc(p.sector) : ''}</p>
-    <p class="meta">${d != null ? `${ICONS.pin}<span>${fmtDist(d)} ${S.pos ? t('fromYou') : t('fromMosque')}</span>` : ''}${p.stars ? ' · ' + '★'.repeat(p.stars) : ''}${avgReview(p.id) ? ' · ' + stars(avgReview(p.id)) : ''}</p></div>
+    <p class="meta">${d != null ? `${ICONS.pin}<span>${fmtDist(d)} ${detectedCity() === p.city ? t('fromYou') : t('fromMosque')}</span>` : ''}${p.stars ? ' · ' + '★'.repeat(p.stars) : ''}${avgReview(p.id) ? ' · ' + stars(avgReview(p.id)) : ''}</p></div>
     ${fav ? `<span class="favmark">${ICONS.heart}</span>` : ''}</a>
     <a class="btn maplink" href="${esc(googleMapsUrl(p))}" target="_blank" rel="noopener noreferrer">${ICONS.route} ${t('openGoogle')}</a></article>`;
 }
@@ -143,6 +151,9 @@ const V = {
     const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
     return `<section class="hero hero-modern"><div class="hero-glow"></div><div class="hero-brand"><img src="logo.svg" alt="" width="58" height="58"><span class="live-pill"><i></i> ${S.lang === 'ar' ? 'دليلك في الحرمين' : S.lang === 'fr' ? 'Votre guide des lieux saints' : 'Your Haramain companion'}</span></div><h1>${t('app')}</h1><p>${S.lang === 'ar' ? 'رحلتك في مكة والمدينة… أقرب وأسهل' : S.lang === 'fr' ? 'Votre séjour à La Mecque et Médine, en toute simplicité' : 'Explore Makkah and Madinah with ease'}</p></section>
     ${homePrayerCard()}
+    ${S.pos ? (detectedCity()
+      ? `<p class="location-city">${detectedCity() === 'makkah' ? 'أنت الآن في مكة المكرمة' : 'أنت الآن في المدينة المنورة'} · يتم ترتيب الأماكن حسب قربها من موقعك.</p>`
+      : '<p class="location-city outside">موقعك الحالي خارج نطاق مكة والمدينة. اختر المدينة التي تريد استكشافها.</p>') : ''}
     <div class="dests dest-modern">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
     <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
     <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
@@ -396,7 +407,7 @@ const DRAWER_GROUPS = [
     ['map','الخريطة والأماكن','map'],
     ['gates','أبواب المسجد الحرام','gates']
   ]},
-  { title: 'مكة المكرمة', items: [
+  { title: 'مكة المكرمة', city: 'makkah', items: [
     ['city/makkah','جميع أماكن مكة','landmarks'],
     ['list/makkah/landmarks','المعالم والأماكن المهمة','landmarks'],
     ['list/makkah/info','معلومات وخدمات عامة','info'],
@@ -410,7 +421,7 @@ const DRAWER_GROUPS = [
     ['list/makkah/water','مياه الشرب والوضوء','water'],
     ['list/makkah/transport','النقل والمواصلات','transport']
   ]},
-  { title: 'المدينة المنورة', items: [
+  { title: 'المدينة المنورة', city: 'madinah', items: [
     ['city/madinah','جميع أماكن المدينة','landmarks'],
     ['list/madinah/landmarks','المعالم والأماكن المهمة','landmarks'],
     ['list/madinah/info','معلومات وخدمات عامة','info'],
@@ -437,12 +448,18 @@ const DRAWER_GROUPS = [
 function drawDrawer() {
   const host = $('#drawer-links');
   if (!host) return;
-  host.innerHTML = DRAWER_GROUPS.map(group =>
-    '<div class="drawer-label">' + group.title + '</div>' +
-    group.items.map(([route,label,ico]) =>
+  host.innerHTML = DRAWER_GROUPS.map(group => {
+    const links = group.items.map(([route,label,ico]) =>
       '<a class="drawer-link" href="#' + route + '">' + (ICONS[ico] || ICONS.info) + '<span>' + label + '</span></a>'
-    ).join('')
-  ).join('');
+    ).join('');
+    if (group.city) {
+      const active = detectedCity() === group.city;
+      return '<details class="drawer-city">' +
+        '<summary>' + group.title + (active ? '<small>موقعك الحالي</small>' : '') + '<i>⌄</i></summary>' +
+        '<div class="drawer-city-items">' + links + '</div></details>';
+    }
+    return '<div class="drawer-label">' + group.title + '</div>' + links;
+  }).join('');
 }
 
 function render() {
