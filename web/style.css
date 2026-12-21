@@ -113,3 +113,5 @@ dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);c
 .gate-note{margin:14px 0}
 .gate-note h3{margin-bottom:8px;color:var(--accent)}
 .gate-sources{margin-top:14px;line-height:2}
+
+@media (min-width:560px){.gate-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
