@@ -52,12 +52,18 @@ function gallery(p) {
     <figcaption>${t('by')} ${esc(x.artist || '')} · ${esc(x.license || '')}${x.page ? ' · ' + ext(x.page, 'Commons', 'link') : ''}</figcaption></figure>`).join('')}</div>
     ${ph.length > 1 ? `<p class="meta center">${num(ph.length)} ${t('photosOf')} ←→</p>` : ''}`;
 }
+function googleMapsUrl(p) {
+  const city = p.city === 'makkah' ? 'Makkah' : 'Madinah';
+  const query = p.lat != null && p.lon != null ? `${p.lat},${p.lon}` : `${nm(p)} ${city}`;
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+}
 function placeCard(p) {
   const d = distOf(p), fav = S.favs.includes(p.id);
-  return `<a class="pcard" href="#place/${esc(p.id)}">${thumb(p)}<div class="pbody"><h3>${esc(nm(p))}</h3>
+  return `<article class="place-result"><a class="pcard" href="#place/${esc(p.id)}">${thumb(p)}<div class="pbody"><h3>${esc(nm(p))}</h3>
     <p class="meta">${esc(t(p.sub) !== p.sub ? t(p.sub) : t(p.cat))}${p.sector ? ' · ' + esc(p.sector) : ''}</p>
     <p class="meta">${d != null ? `${ICONS.pin}<span>${fmtDist(d)} ${S.pos ? t('fromYou') : t('fromMosque')}</span>` : ''}${p.stars ? ' · ' + '★'.repeat(p.stars) : ''}${avgReview(p.id) ? ' · ' + stars(avgReview(p.id)) : ''}</p></div>
-    ${fav ? `<span class="favmark">${ICONS.heart}</span>` : ''}</a>`;
+    ${fav ? `<span class="favmark">${ICONS.heart}</span>` : ''}</a>
+    <a class="btn maplink" href="${esc(googleMapsUrl(p))}" target="_blank" rel="noopener noreferrer">${ICONS.route} ${t('openGoogle')}</a></article>`;
 }
 const ext = (url, label, cls = 'btn') => { const u = safeUrl(url); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : ''; };
 
