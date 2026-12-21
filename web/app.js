@@ -352,10 +352,64 @@ function locate() {
   }, { enableHighAccuracy: false, timeout: 30000, maximumAge: 300000 });
 }
 
+
+const DRAWER_GROUPS = [
+  { title: 'الخدمات الأساسية', items: [
+    ['prayer','القبلة ومواقيت الصلاة','prayer'],
+    ['map','الخريطة والأماكن','map'],
+    ['gates','أبواب المسجد الحرام','gates']
+  ]},
+  { title: 'مكة المكرمة', items: [
+    ['city/makkah','جميع أماكن مكة','landmarks'],
+    ['list/makkah/mosques','المساجد','mosques'],
+    ['list/makkah/hotels','الفنادق','hotels'],
+    ['list/makkah/restaurants','المطاعم','restaurants'],
+    ['list/makkah/shops','المتاجر والأسواق','shops'],
+    ['list/makkah/pharmacy','الصيدليات','pharmacy'],
+    ['list/makkah/medical','الخدمات الطبية','medical'],
+    ['list/makkah/toilets','دورات المياه','toilets'],
+    ['list/makkah/water','مياه الشرب والوضوء','water'],
+    ['list/makkah/transport','النقل والمواصلات','transport']
+  ]},
+  { title: 'المدينة المنورة', items: [
+    ['city/madinah','جميع أماكن المدينة','landmarks'],
+    ['list/madinah/mosques','المساجد','mosques'],
+    ['list/madinah/hotels','الفنادق','hotels'],
+    ['list/madinah/restaurants','المطاعم','restaurants'],
+    ['list/madinah/shops','المتاجر والأسواق','shops'],
+    ['list/madinah/pharmacy','الصيدليات','pharmacy'],
+    ['list/madinah/medical','الخدمات الطبية','medical'],
+    ['list/madinah/toilets','دورات المياه','toilets'],
+    ['list/madinah/water','مياه الشرب والوضوء','water'],
+    ['list/madinah/transport','النقل والمواصلات','transport']
+  ]},
+  { title: 'العبادات والتنظيم الشخصي', items: [
+    ['duas','الأدعية والأذكار','book'],
+    ['guide','دليل المناسك','landmarks'],
+    ['favs','الأماكن المفضلة','heart'],
+    ['plan','خطتي وجدولي','plan']
+  ]},
+  { title: 'التطبيق', items: [
+    ['home','الرئيسية','home'],
+    ['map','خريطة الأماكن','map']
+  ]}
+];
+function drawDrawer() {
+  const host = $('#drawer-links');
+  if (!host) return;
+  host.innerHTML = DRAWER_GROUPS.map(group =>
+    '<div class="drawer-label">' + group.title + '</div>' +
+    group.items.map(([route,label,ico]) =>
+      '<a class="drawer-link" href="#' + route + '">' + (ICONS[ico] || ICONS.info) + '<span>' + label + '</span></a>'
+    ).join('')
+  ).join('');
+}
+
 function render() {
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
   const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
+  drawDrawer();
   $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
   const tab = { home: 'home', city: 'home', list: 'home', place: 'home', gates: 'home', duas: 'home', guide: 'home', mapcity: 'map' }[route] || route;
   document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', prayer: 'compass', plan: 'plan' }[n.dataset.tab]]; });
@@ -406,10 +460,20 @@ function openEditor(v) {
   d.showModal();
 }
 document.addEventListener('click', (e) => {
+  if (e.target.closest('#menu-toggle')) {
+    const drawer = $('#drawer-backdrop'); drawer.hidden = !drawer.hidden;
+    $('#menu-toggle').setAttribute('aria-expanded', String(!drawer.hidden)); return;
+  }
+  if (e.target.closest('#menu-close') || e.target.id === 'drawer-backdrop' || e.target.closest('#drawer a')) {
+    $('#drawer-backdrop').hidden = true; $('#menu-toggle').setAttribute('aria-expanded', 'false');
+    if (e.target.closest('#drawer a')) return;
+  }
+
   const el = e.target.closest('[data-act]'); if (el) { ACT[el.dataset.act]?.(el.dataset.id, el); return; }
   const tab = e.target.closest('nav button'); if (tab) location.hash = tab.dataset.tab;
   if (e.target.closest('#theme')) { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); render(); }
 });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer-backdrop').hidden) { $('#drawer-backdrop').hidden = true; $('#menu-toggle').setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.id === 'lang') { S.lang = el.value; store.set('lang', S.lang); render(); }
