@@ -146,8 +146,6 @@ const V = {
     <div class="dests dest-modern">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
     <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
     <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
-    <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
-    <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
   },
   city(c) {
     const items = CATS.map((k) => ({ k, n: catCount(c, k) }));
