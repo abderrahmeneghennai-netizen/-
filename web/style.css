@@ -92,10 +92,10 @@ dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);c
 .place-map-action>.btn{margin-inline:auto}
 
 
-/* Comfortable compact rating controls */
-.review-box{gap:7px;padding:7px 9px;border-radius:10px}
-.review-box .rate{gap:1px;align-items:center}
-.review-box .rate label{display:inline-flex;align-items:center;justify-content:center;width:25px;height:28px}
-.review-box .rate span{display:inline-block;font-size:14px!important;line-height:1!important}
-.review-box textarea{min-height:32px;height:32px;padding:5px 7px;font-size:.82rem}
-.review-box .btn{min-height:32px;padding:4px 9px;font-size:.78rem}
+/* Rating controls: compact but comfortable to read and tap. */
+.review-box{gap:8px;padding:8px 10px;border-radius:10px}
+.review-box .rate{gap:2px;align-items:center}
+.review-box .rate label{display:inline-flex;align-items:center;justify-content:center;width:27px;height:30px}
+.review-box .rate span{display:inline-block;font-size:15px!important;line-height:1!important}
+.review-box textarea{min-height:34px;height:34px;padding:5px 8px;font-size:.84rem}
+.review-box .btn{min-height:34px;padding:4px 10px;font-size:.8rem}
