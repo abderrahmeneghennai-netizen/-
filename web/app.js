@@ -211,17 +211,12 @@ const V = {
       if (!next) next = { label: names[0][1], time: clean(S.prayerData.timings.Fajr), tomorrow: true };
     }
     const times = S.prayerData?.timings ? names.map(([key,label]) => `<div class="prayer-time"><span>${label}</span><b>${clean(S.prayerData.timings[key])}</b></div>`).join('') : '';
-    return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${txt('القبلة وأوقات الصلاة','Qibla et heures de prière','Qibla & prayer times')}</h2></div>
+    return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${txt('اتجاه القبلة','Direction de la Qibla','Qibla direction')}</h2></div>
       <section class="qibla-panel"><div class="qibla-head"><div><small>${txt('اتجاه القبلة','DIRECTION DE LA QIBLA','QIBLA DIRECTION')}</small><h3>${txt('اتجه نحو الكعبة','Direction de la Kaaba','Face the Kaaba')}</h3></div><span class="qibla-degree">${Math.round(bearing)}°</span></div>
       <div class="compass"><div class="compass-ring"><span class="north">N</span><span class="east">E</span><span class="south">S</span><span class="west">W</span><div class="qibla-arrow" style="transform:rotate(${bearing - (S.compassHeading || 0)}deg)"><i></i><b>⌃</b></div><div class="compass-center">⌖</div></div></div>
       <p class="compass-status" data-heading>${S.compassHeading == null ? txt('الزاوية محسوبة من الشمال الجغرافي','Angle mesuré depuis le nord géographique','Bearing from geographic north') : Math.round(S.compassHeading)+'°'}</p>
       <button class="btn compass-btn" data-act="compass">${txt('تشغيل البوصلة','Activer la boussole','Enable compass')}</button>
       <p class="meta">${txt('ضع الهاتف بشكل أفقي وابتعد عن الأجسام المعدنية لتحسين الدقة.','Tenez le téléphone à plat et éloignez-le des objets métalliques.','Hold the phone flat and keep it away from metal objects.')}</p></section>
-      <section class="prayer-panel"><div class="section-heading"><div><small>${txt('مواقيت اليوم','HORAIRES DU JOUR','TODAY')}</small><h3>${txt('أوقات الصلاة','Heures de prière','Prayer times')}</h3></div><span class="location-chip">⌖ ${txt('موقعي الحالي','Ma position','My location')}</span></div>
-      ${next ? `<div class="next-prayer"><small>${txt('الصلاة القادمة','PROCHAINE PRIÈRE','NEXT PRAYER')}</small><strong>${next.label}</strong><b>${next.time}</b>${next.tomorrow ? `<small>${txt('غدًا','Demain','Tomorrow')}</small>` : ''}</div>` : ''}
-      <div class="prayer-grid">${times || `<p class="meta">${S.prayerError || txt('جارٍ تحميل المواقيت…','Chargement des horaires…','Loading prayer times…')}</p>`}</div>
-      ${S.prayerError ? `<p class="warn">${esc(S.prayerError)}</p><button class="btn" data-act="refresh-prayer">${txt('إعادة المحاولة','Réessayer','Retry')}</button>` : ''}
-      <p class="meta">${S.prayerData?.timezone ? esc(S.prayerData.timezone)+' · ' : ''}${txt('المواقيت محسوبة آليًا حسب الإحداثيات. قد تختلف دقائق قليلة عن إعلان المسجد المحلي.','Calcul automatique selon les coordonnées. Quelques minutes d’écart sont possibles avec la mosquée locale.','Calculated from your coordinates. Local mosque announcements may differ by a few minutes.')}</p></section>
       <button class="btn wide" data-act="locate">${txt('تحديث موقعي والمواقيت','Actualiser ma position et les horaires','Refresh location and times')}</button>`;
   },
   duas() {
