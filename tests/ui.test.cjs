@@ -62,6 +62,37 @@ const MOCK = { at: '2026-12-20', places: [
   await ok('aucune requête externe après installation (banque réelle)', async () => assert.deepEqual(urls2, []));
   await ok('aucune requête externe (banque factice)', async () => assert.deepEqual(urls.filter((u) => !u.startsWith('data:')), []));
   await ok('aucune erreur JavaScript', async () => assert.deepEqual(errors, []));
+  await ok('Qibla and prayer times load after location is granted', async () => {
+    const qp = await ctx.newPage();
+    await qp.route('https://api.aladhan.com/**', (route) => route.fulfill({ json: { code: 200, data: { timings: { Fajr: '05:00', Sunrise: '06:20', Dhuhr: '12:30', Asr: '15:40', Maghrib: '18:10', Isha: '19:30' }, date: { readable: '21 Dec 2026' }, meta: { timezone: 'Africa/Algiers' } } } }));
+    await qp.goto('http://localhost:8099/#prayer');
+    await qp.waitForSelector('.prayer-grid .prayer-time');
+    assert.equal(await qp.locator('.prayer-time').count(), 6);
+    assert.match(await qp.locator('.prayer-panel').innerText(), /الفجر/);
+    assert.match(await qp.locator('.prayer-panel').innerText(), /الشروق/);
+  });
+  await ok('location denial does not trigger repeated automatic requests', async () => {
+    const denied = await b.newContext({ viewport: { width: 390, height: 800 } });
+    const dp = await denied.newPage();
+    await dp.addInitScript(() => {
+      let calls = 0;
+      Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition(ok, fail) { calls++; fail({ code: 1 }); }, watchPosition() {} } });
+      window.__geoCalls = () => calls;
+    });
+    await dp.goto('http://localhost:8099/#prayer');
+    await dp.waitForSelector('.tool-hero .warn');
+    await dp.waitForTimeout(150);
+    assert.equal(await dp.evaluate(() => window.__geoCalls()), 1);
+    assert.match(await dp.locator('.tool-hero').innerText(), /لم يُسمح للتطبيق/);
+    await denied.close();
+  });
+  await ok('gate introduction is shortened and removes five-gates phrase', async () => {
+    await p.goto('http://localhost:8099/#gates');
+    await p.waitForSelector('.gate-card');
+    const text = await p.locator('main').innerText();
+    assert.match(text, /مدخل إلى المسجد الحرام/);
+    assert.doesNotMatch(text, /أحد الأبواب الرئيسية الخمسة/);
+  });
   console.log(results.join('\n')); await b.close(); srv.kill();
   process.exit(results.some((r) => r.startsWith('FAIL')) ? 1 : 0);
 })();
