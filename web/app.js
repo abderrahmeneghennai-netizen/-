@@ -11,7 +11,7 @@ const S = {
   lang: 'ar',
   theme: store.get('theme', 'dark'),
   favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []), reviews: store.get('reviews', {}),
-  bank: {}, pos: null, posMsg: '', editing: null, prayerData: null, prayerError: '', locating: false, compassOn: false, compassHeading: null,
+  bank: {}, pos: null, posMsg: '', geoAttempted: false, editing: null, prayerData: null, prayerError: '', locating: false, compassOn: false, compassHeading: null,
   f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', n: 40 },
   mapCat: 'all', mapZoom: 1000, mapHits: []
 };
@@ -19,7 +19,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const t = (k) => STR[k]?.[S.lang] ?? k;
 const CITIES = ['makkah', 'madinah'];
 const GATE_UI = {
-  ar: { button: 'أبواب المسجد الحرام', heading: 'أبواب المسجد الحرام', main: 'من الأبواب الرئيسية الخمسة', go: 'الذهاب إلى الباب عبر Google Maps', intro: 'تعرف على وظيفة الأبواب الرئيسية وما الذي تساعدك على الوصول إليه داخل الحرم.', warning: 'تنبيه: قد تُغلق بعض الأبواب أو يتغير مسار الدخول والخروج حسب الزحام والموسم. اتبع اللوحات وتعليمات رجال الأمن؛ هذا الدليل للتعريف وليس بديلاً عن التوجيهات الميدانية.', sources: 'المصادر' },
+  ar: { button: 'أبواب المسجد الحرام', heading: 'أبواب المسجد الحرام', main: 'مدخل إلى المسجد الحرام', go: 'الذهاب إلى الباب عبر Google Maps', intro: 'تعرف على وظيفة الأبواب الرئيسية وما الذي تساعدك على الوصول إليه داخل الحرم.', warning: 'تنبيه: قد تُغلق بعض الأبواب أو يتغير مسار الدخول والخروج حسب الزحام والموسم. اتبع اللوحات وتعليمات رجال الأمن؛ هذا الدليل للتعريف وليس بديلاً عن التوجيهات الميدانية.', sources: 'المصادر' },
   fr: { button: 'Portes de la Mosquée sacrée', heading: 'Portes de la Mosquée sacrée', main: 'Parmi les cinq portes principales', go: 'Aller à la porte dans Google Maps', intro: 'Découvrez le rôle des principales portes et les zones auxquelles elles donnent accès.', warning: 'Attention : certaines portes peuvent être fermées et les itinéraires modifiés selon l’affluence ou la saison. Suivez les panneaux et les agents sur place.', sources: 'Sources' },
   en: { button: 'Grand Mosque gates', heading: 'Grand Mosque gates', main: 'One of the five main gates', go: 'Open gate in Google Maps', intro: 'Learn what the main gates are used for and which areas they help you reach.', warning: 'Note: gates and routes may change with crowd levels and season. Follow signs and staff directions; this guide is informational only.', sources: 'Sources' }
 };
@@ -193,7 +193,7 @@ const V = {
   prayer() {
     const lang = S.lang, ar = lang === 'ar', fr = lang === 'fr';
     const txt = (a,f,e) => ar ? a : fr ? f : e;
-    if (!S.pos) return `<section class="tool-hero"><span class="tool-kicker">${txt('خدمات حسب الموقع','SERVICES LOCALISÉS','LOCATION SERVICES')}</span><h2>${txt('القبلة وأوقات الصلاة','Qibla et horaires de prière','Qibla & prayer times')}</h2><p>${txt('اسمح للتطبيق باستخدام موقعك حتى يحدد اتجاه القبلة ويعرض مواقيت الصلاة لمدينتك.','Autorisez la localisation pour calculer la Qibla et afficher les horaires de votre ville.','Allow location access to calculate Qibla and show prayer times for your area.')}</p><button class="btn gold wide" data-act="locate">${txt('تحديد موقعي','Utiliser ma position','Use my location')}</button>${S.posMsg ? `<p class="warn">${esc(S.posMsg)}</p>` : ''}</section>`;
+    if (!S.pos) return `<section class="tool-hero"><span class="tool-kicker">${txt('خدمات حسب الموقع','SERVICES LOCALISÉS','LOCATION SERVICES')}</span><h2>${txt('القبلة وأوقات الصلاة','Qibla et horaires de prière','Qibla & prayer times')}</h2><p>${txt('اسمح للتطبيق باستخدام موقعك حتى يحدد اتجاه القبلة ويعرض مواقيت الصلاة لمدينتك.','Autorisez la localisation pour calculer la Qibla et afficher les horaires de votre ville.','Allow location access to calculate Qibla and show prayer times for your area.')}</p><button class="btn gold wide" data-act="locate">${S.locating ? txt('جارٍ تحديد موقعي…','Localisation…','Locating…') : txt('تحديد موقعي','Utiliser ma position','Use my location')}</button>${S.posMsg ? `<p class="warn">${esc(S.posMsg)}</p>` : ''}<p class="meta">${txt('تأكد من تشغيل الموقع ومنح التطبيق إذن الوصول إليه.','Activez la localisation et autorisez l’application à y accéder.','Turn on location and allow the app to access it.')}</p></section>`;
     const bearing = qiblaBearing(S.pos), names = ar ? [['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']] : fr ? [['Fajr','Fajr'],['Sunrise','Lever du soleil'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']] : [['Fajr','Fajr'],['Sunrise','Sunrise'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']];
     const clean = (v) => String(v || '--:--').split(' ')[0];
     let next = null, now = new Date();
@@ -236,15 +236,15 @@ const V = {
   gates() {
     const gates = [
       { no: '1', name: { ar: 'باب الملك عبدالعزيز', fr: 'Porte du roi Abdelaziz', en: 'King Abdulaziz Gate' },
-        desc: { ar: 'أحد الأبواب الرئيسية الخمسة. يذكر دليل وزارة الحج والعمرة هذا الباب ضمن المداخل التي تتيح الوصول إلى صحن المطاف مباشرة؛ لذلك فهو خيار معروف لمن يتجه للطواف.', fr: 'L’une des cinq portes principales. Le guide du ministère cite cette porte parmi les accès directs à la zone du Tawaf.', en: 'One of the five main gates. The Ministry guide lists it among the entrances giving direct access to the Tawaf area.' } },
+        desc: { ar: 'يتيح الوصول إلى صحن المطاف مباشرة وفق دليل وزارة الحج والعمرة.', fr: 'L’une des cinq portes principales. Le guide du ministère cite cette porte parmi les accès directs à la zone du Tawaf.', en: 'One of the five main gates. The Ministry guide lists it among the entrances giving direct access to the Tawaf area.' } },
       { no: '79', name: { ar: 'باب الملك فهد', fr: 'Porte du roi Fahd', en: 'King Fahd Gate' },
-        desc: { ar: 'أحد الأبواب الرئيسية الخمسة، ومن المداخل التي تتيح الوصول مباشرة إلى صحن المطاف وفق دليل وزارة الحج والعمرة. توجد حوله مداخل ومسارات للتوسعة؛ اتبع اللوحات داخل المسجد.', fr: 'L’une des cinq portes principales et un accès direct à la zone du Tawaf selon le guide du ministère. Suivez les panneaux à l’intérieur.', en: 'One of the five main gates and a direct access to the Tawaf area according to the Ministry guide. Follow the signs inside.' } },
+        desc: { ar: 'يتيح الوصول مباشرة إلى صحن المطاف وفق دليل وزارة الحج والعمرة. اتبع اللوحات داخل المسجد.', fr: 'L’une des cinq portes principales et un accès direct à la zone du Tawaf selon le guide du ministère. Suivez les panneaux à l’intérieur.', en: 'One of the five main gates and a direct access to the Tawaf area according to the Ministry guide. Follow the signs inside.' } },
       { no: '62', name: { ar: 'باب العمرة', fr: 'Porte de la Omra', en: 'Umrah Gate' },
-        desc: { ar: 'أحد الأبواب الرئيسية الخمسة. يذكر دليل العمرة باب العمرة ضمن المداخل التي يمكن الوصول منها إلى صحن المطاف. قد تتغير مسارات الدخول حسب تنظيم الحشود.', fr: 'L’une des cinq portes principales. Le guide de la Omra cite cette porte parmi les accès possibles à la zone du Tawaf. Les parcours peuvent changer selon l’affluence.', en: 'One of the five main gates. The Umrah guide lists it as an access to the Tawaf area. Routes may change with crowd management.' } },
+        desc: { ar: 'يُذكر ضمن المداخل التي يمكن الوصول منها إلى صحن المطاف. قد تتغير مسارات الدخول حسب تنظيم الحشود.', fr: 'L’une des cinq portes principales. Le guide de la Omra cite cette porte parmi les accès possibles à la zone du Tawaf. Les parcours peuvent changer selon l’affluence.', en: 'One of the five main gates. The Umrah guide lists it as an access to the Tawaf area. Routes may change with crowd management.' } },
       { no: '100', name: { ar: 'باب الملك عبدالله', fr: 'Porte du roi Abdallah', en: 'King Abdullah Gate' },
-        desc: { ar: 'أحد الأبواب الرئيسية الخمسة، ويقع ضمن منطقة التوسعة السعودية الثالثة في الجهة الشمالية من المسجد بحسب خريطة الوصول في دليل الوزارة. اتبع اللوحات للوصول إلى الوجهة الداخلية المطلوبة.', fr: 'L’une des cinq portes principales, située dans le secteur nord de la troisième extension selon le plan d’accès du ministère. Suivez la signalisation intérieure.', en: 'One of the five main gates, in the northern area of the third Saudi expansion according to the Ministry access map. Follow the internal signs to your destination.' } },
+        desc: { ar: 'يقع ضمن منطقة التوسعة السعودية الثالثة في الجهة الشمالية من المسجد بحسب خريطة الوصول في دليل الوزارة. اتبع اللوحات للوصول إلى الوجهة الداخلية المطلوبة.', fr: 'L’une des cinq portes principales, située dans le secteur nord de la troisième extension selon le plan d’accès du ministère. Suivez la signalisation intérieure.', en: 'One of the five main gates, in the northern area of the third Saudi expansion according to the Ministry access map. Follow the internal signs to your destination.' } },
       { no: '45', name: { ar: 'باب الفتح', fr: 'Porte Al-Fath', en: 'Al-Fath Gate' },
-        desc: { ar: 'أحد الأبواب الرئيسية الخمسة المعتمدة. يسميه دليل وزارة الحج والعمرة ضمن الأبواب الرئيسية، لكنه لا يحدد في النص وجهة داخلية ثابتة لهذا الباب؛ لذلك اتبع اللوحات وتعليمات رجال التنظيم عند الوصول.', fr: 'L’une des cinq portes principales reconnues. Le guide du ministère la nomme, sans préciser une destination intérieure permanente ; suivez les panneaux et les consignes sur place.', en: 'One of the five recognised main gates. The Ministry guide names it but does not specify a fixed internal destination; follow signs and staff directions.' } }
+        desc: { ar: 'يسميه دليل وزارة الحج والعمرة ضمن الأبواب الرئيسية، لكنه لا يحدد وجهة داخلية ثابتة له؛ لذلك اتبع اللوحات وتعليمات رجال التنظيم عند الوصول.', fr: 'L’une des cinq portes principales reconnues. Le guide du ministère la nomme, sans préciser une destination intérieure permanente ; suivez les panneaux et les consignes sur place.', en: 'One of the five recognised main gates. The Ministry guide names it but does not specify a fixed internal destination; follow signs and staff directions.' } }
     ];
     const title = GATE_UI[S.lang];
     const cards = gates.map(g => {
@@ -331,13 +331,25 @@ const share = async (text) => {
   try { if (window.AndroidShare) return window.AndroidShare.share(text); if (navigator.share) return await navigator.share({ text }); await navigator.clipboard.writeText(text); toast(t('copied')); } catch { /* annulé */ }
 };
 function locate() {
-  if (!navigator.geolocation) { S.posMsg = t('geoError'); return render(); }
+  if (!navigator.geolocation) {
+    S.posMsg = S.lang === 'ar' ? 'خدمة تحديد الموقع غير متاحة على هذا الجهاز.' : t('geoError');
+    return render();
+  }
   if (S.locating) return;
-  S.locating = true; S.posMsg = ''; render();
+  S.geoAttempted = true; S.locating = true; S.posMsg = S.lang === 'ar' ? 'جارٍ تحديد موقعك…' : t('myPos'); render();
   navigator.geolocation.getCurrentPosition(async (g) => {
-    S.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; S.posMsg = ''; S.locating = false;
+    S.pos = { lat: g.coords.latitude, lon: g.coords.longitude };
+    S.posMsg = ''; S.locating = false;
     await loadPrayerTimes(); render();
-  }, () => { S.locating = false; S.posMsg = t('geoError'); render(); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
+  }, (err) => {
+    S.locating = false;
+    S.posMsg = S.lang === 'ar'
+      ? (err?.code === 1 ? 'لم يُسمح للتطبيق بالوصول إلى الموقع. اسمح بإذن الموقع من إعدادات الهاتف ثم أعد المحاولة.'
+        : err?.code === 2 ? 'تعذر تحديد الموقع. فعّل GPS وتأكد من توفر إشارة الموقع.'
+        : 'استغرق تحديد الموقع وقتًا طويلًا. فعّل GPS وحاول مرة أخرى.')
+      : t('geoError');
+    render();
+  }, { enableHighAccuracy: false, timeout: 30000, maximumAge: 300000 });
 }
 
 function render() {
@@ -350,7 +362,7 @@ function render() {
   $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
   const off = $('#off'); off.hidden = navigator.onLine; off.textContent = t('offline');
   if (route === 'map') drawPlan();
-  if (route === 'prayer' && !S.pos && !S.locating) locate();
+  if (route === 'prayer' && !S.pos && !S.locating && !S.geoAttempted) locate();
   if (route === 'prayer' && S.pos && !S.prayerData && !S.prayerError) loadPrayerTimes().then(render);
   document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
 }
