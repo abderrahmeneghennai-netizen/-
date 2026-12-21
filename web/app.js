@@ -11,7 +11,7 @@ const S = {
   lang: store.get('lang', 'ar'),
   theme: store.get('theme', 'dark'),
   favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []), reviews: store.get('reviews', {}),
-  bank: {}, pos: null, posMsg: '', editing: null,
+  bank: {}, pos: null, posMsg: '', editing: null, prayerData: null, prayerError: '', locating: false, compassOn: false, compassHeading: null,
   f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', n: 40 },
   mapCat: 'all', mapZoom: 1000, mapHits: []
 };
@@ -73,19 +73,79 @@ function placeCard(p) {
 }
 const ext = (url, label, cls = 'btn') => { const u = safeUrl(url); return u ? `<a class="${cls}" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${label}</a>` : ''; };
 
+
+const KAABA = { lat: 21.422487, lon: 39.826206 };
+function qiblaBearing(pos) {
+  const rad = Math.PI / 180, a = pos.lat * rad, b = KAABA.lat * rad, dl = (KAABA.lon - pos.lon) * rad;
+  const y = Math.sin(dl), x = Math.cos(a) * Math.tan(b) - Math.sin(a) * Math.cos(dl);
+  return (Math.atan2(y, x) / rad + 360) % 360;
+}
+async function loadPrayerTimes() {
+  if (!S.pos) return;
+  const d = new Date(), date = [String(d.getDate()).padStart(2,'0'),String(d.getMonth()+1).padStart(2,'0'),d.getFullYear()].join('-');
+  const key = [date,S.pos.lat.toFixed(2),S.pos.lon.toFixed(2)].join('|');
+  const cached = store.get('prayerCache', null);
+  if (cached?.key === key) { S.prayerData = cached.data; S.prayerError = ''; return; }
+  try {
+    const url = 'https://api.aladhan.com/v1/timings/' + date + '?latitude=' + encodeURIComponent(S.pos.lat) + '&longitude=' + encodeURIComponent(S.pos.lon);
+    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!response.ok) throw new Error('Prayer service unavailable');
+    const json = await response.json();
+    if (json.code !== 200 || !json.data?.timings) throw new Error('Invalid prayer data');
+    S.prayerData = { timings: json.data.timings, date: json.data.date?.readable || date, timezone: json.data.meta?.timezone || '' };
+    S.prayerError = ''; store.set('prayerCache', { key, data: S.prayerData });
+  } catch { S.prayerError = S.lang === 'ar' ? 'تعذر جلب المواقيت الآن. تحقق من اتصال الإنترنت وحاول مجددًا.' : S.lang === 'fr' ? 'Impossible de charger les horaires. Vérifiez votre connexion puis réessayez.' : 'Could not load prayer times. Check your connection and try again.'; }
+}
+function compassHandler(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
+  else if (e.absolute && typeof e.alpha === 'number') h = (360 - e.alpha + (screen.orientation?.angle || 0)) % 360;
+  if (h != null && Number.isFinite(h)) {
+    S.compassHeading = h;
+    const arrow = document.querySelector('.qibla-arrow');
+    if (arrow && S.pos) arrow.style.transform = 'rotate(' + (qiblaBearing(S.pos) - h) + 'deg)';
+    const readout = document.querySelector('[data-heading]');
+    if (readout) readout.textContent = Math.round(h) + '°';
+  }
+}
+async function startCompass() {
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const permission = await DeviceOrientationEvent.requestPermission();
+      if (permission !== 'granted') throw new Error('permission');
+    }
+    window.removeEventListener('deviceorientationabsolute', compassHandler, true);
+    window.removeEventListener('deviceorientation', compassHandler, true);
+    window.addEventListener('deviceorientationabsolute', compassHandler, true);
+    window.addEventListener('deviceorientation', compassHandler, true);
+    S.compassOn = true;
+    const msg = document.querySelector('.compass-status');
+    if (msg) msg.textContent = S.lang === 'ar' ? 'حرّك الهاتف ببطء لمعايرة البوصلة.' : S.lang === 'fr' ? 'Bougez doucement le téléphone pour calibrer la boussole.' : 'Move your phone slowly to calibrate the compass.';
+  } catch {
+    const msg = document.querySelector('.compass-status');
+    if (msg) msg.textContent = S.lang === 'ar' ? 'البوصلة غير متاحة أو لم يُسمح باستخدام المستشعر. يمكنك اتباع زاوية القبلة.' : S.lang === 'fr' ? 'Boussole indisponible ou autorisation refusée. Suivez l’angle indiqué.' : 'Compass unavailable or permission denied. Use the displayed bearing.';
+  }
+}
+
 const V = {
   home() {
-    const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><span class="dest-fr">${STR[c].fr}</span><small>${esc(t(sub))}</small>
-      <em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
-    return `<section class="hero"><img src="logo.svg" alt="" width="84" height="84"><h1>${t('app')}</h1><p>${t('slogan')}</p></section>
-    <div class="dests">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
-    <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
-    <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
+    const tile = (c, sub) => \`<a class="dest \${c}" href="#city/\${c}"><div class="dest-in"><span class="dest-ar" lang="ar">\${STR[c].ar}</span><span class="dest-fr">\${STR[c].fr}</span><small>\${esc(t(sub))}</small><em>\${num((S.bank[c]?.places || []).length)} \${t('places')}</em></div></a>\`;
+    const feature = (href, icon, ar, fr, desc) => \`<a class="feature-card" href="#\${href}"><span class="feature-icon">\${icon}</span><span><b>\${ar}</b><small>\${fr}</small><em>\${desc}</em></span><i>›</i></a>\`;
+    return \`<section class="hero hero-modern"><div class="hero-glow"></div><div class="hero-brand"><img src="logo.svg" alt="" width="58" height="58"><span class="live-pill"><i></i> \${S.lang === 'ar' ? 'دليلك في الحرمين' : S.lang === 'fr' ? 'Votre guide des lieux saints' : 'Your Haramain companion'}</span></div><h1>\${t('app')}</h1><p>\${S.lang === 'ar' ? 'رحلتك في مكة والمدينة… أقرب وأسهل' : S.lang === 'fr' ? 'Votre séjour à La Mecque et Médine, en toute simplicité' : 'Explore Makkah and Madinah with ease'}</p></section>
+    <div class="dests dest-modern">\${tile('makkah', 'makkahSub')}\${tile('madinah', 'madinahSub')}</div>
+    <section class="feature-section"><div class="section-heading"><div><small>\${S.lang === 'ar' ? 'خدمات ذكية' : S.lang === 'fr' ? 'SERVICES ESSENTIELS' : 'ESSENTIAL TOOLS'}</small><h2>\${S.lang === 'ar' ? 'كل ما تحتاجه في مكان واحد' : S.lang === 'fr' ? 'Tout ce dont vous avez besoin' : 'Everything you need'}</h2></div></div>
+    <div class="feature-grid">
+      \${feature('prayer','◉','القبلة وأوقات الصلاة','Qibla & prayer times',S.lang === 'ar' ? 'حسب موقعك الحالي' : S.lang === 'fr' ? 'Selon votre position' : 'Based on your location')}
+      \${feature('gates','▤','أبواب المسجد الحرام','Portes de la Mosquée sacrée',S.lang === 'ar' ? 'شرح الأبواب ومداخلها' : S.lang === 'fr' ? 'Accès et destinations' : 'Entrances and destinations')}
+      \${feature('duas','۞','الأدعية الصحيحة','Invocations authentiques',S.lang === 'ar' ? 'متى وأين تُقال' : S.lang === 'fr' ? 'Quand et où les réciter' : 'When and where to say them')}
+      \${feature('guide','✧','دليل المناسك','Guide des rites',S.lang === 'ar' ? 'خطوات ومعلومات مفيدة' : S.lang === 'fr' ? 'Étapes et conseils utiles' : 'Steps and useful guidance')}
+    </div></section>
+    <p class="meta center">\${ICONS.pin} \${t('offline')} · \${t('bankDate')} \${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
+    <p class="warn">\${t('bankLimit')}</p><p class="meta">\${t('privacy')}</p>\`;
   },
   city(c) {
     const items = CATS.map((k) => ({ k, n: catCount(c, k) }));
     return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${STR[c].ar} — ${STR[c].fr}</h2></div>
-    ${c === 'makkah' ? `<a class="btn gold wide gate-entry" href="#gates">${GATE_UI[S.lang].button}</a>` : ''}
     <form class="searchbar" data-search="${c}">${ICONS.search}<input type="search" name="q" placeholder="${t('search')}" autocomplete="off"></form>
     <div class="grid">${items.map(({ k, n }) => `<a class="cat${n ? '' : ' dim'}" href="#list/${c}/${k}">${ICONS[k]}<b>${t(k)}</b><small>${num(n)}</small></a>`).join('')}</div>
     ${S.bank[c]?.missing ? `<p class="warn">${t('empty')}</p>` : ''}`;
@@ -128,6 +188,50 @@ const V = {
       <textarea name="text" maxlength="250" rows="1" aria-label="${t('comment')}" placeholder="${t('comment')}"></textarea><button class="btn gold">${t('publish')}</button></form>
     ${rv.map((r) => `<article class="review-item"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}</section>
     <p class="meta source-last">${t('source')} : ${src}</p>`;
+  },
+
+  prayer() {
+    const lang = S.lang, ar = lang === 'ar', fr = lang === 'fr';
+    const txt = (a,f,e) => ar ? a : fr ? f : e;
+    if (!S.pos) return \`<section class="tool-hero"><span class="tool-kicker">\${txt('خدمات حسب الموقع','SERVICES LOCALISÉS','LOCATION SERVICES')}</span><h2>\${txt('القبلة وأوقات الصلاة','Qibla et horaires de prière','Qibla & prayer times')}</h2><p>\${txt('اسمح للتطبيق باستخدام موقعك حتى يحدد اتجاه القبلة ويعرض مواقيت الصلاة لمدينتك.','Autorisez la localisation pour calculer la Qibla et afficher les horaires de votre ville.','Allow location access to calculate Qibla and show prayer times for your area.')}</p><button class="btn gold wide" data-act="locate">\${txt('تحديد موقعي','Utiliser ma position','Use my location')}</button>\${S.posMsg ? \`<p class="warn">\${esc(S.posMsg)}</p>\` : ''}</section>\`;
+    const bearing = qiblaBearing(S.pos), names = ar ? [['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']] : fr ? [['Fajr','Fajr'],['Sunrise','Lever du soleil'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']] : [['Fajr','Fajr'],['Sunrise','Sunrise'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']];
+    const clean = (v) => String(v || '--:--').split(' ')[0];
+    let next = null, now = new Date();
+    if (S.prayerData?.timings) {
+      for (const [key,label] of names.filter(x => x[0] !== 'Sunrise')) {
+        const time = clean(S.prayerData.timings[key]), [hh,mm] = time.split(':').map(Number), at = new Date(); at.setHours(hh,mm,0,0);
+        if (at > now) { next = {label,time}; break; }
+      }
+      if (!next) next = { label: names[0][1], time: clean(S.prayerData.timings.Fajr), tomorrow: true };
+    }
+    const times = S.prayerData?.timings ? names.map(([key,label]) => \`<div class="prayer-time"><span>\${label}</span><b>\${clean(S.prayerData.timings[key])}</b></div>\`).join('') : '';
+    return \`<div class="top"><a class="iconbtn" href="#home" aria-label="\${t('back')}">\${ICONS.back}</a><h2>\${txt('القبلة وأوقات الصلاة','Qibla et heures de prière','Qibla & prayer times')}</h2></div>
+      <section class="qibla-panel"><div class="qibla-head"><div><small>\${txt('اتجاه القبلة','DIRECTION DE LA QIBLA','QIBLA DIRECTION')}</small><h3>\${txt('اتجه نحو الكعبة','Direction de la Kaaba','Face the Kaaba')}</h3></div><span class="qibla-degree">\${Math.round(bearing)}°</span></div>
+      <div class="compass"><div class="compass-ring"><span class="north">N</span><span class="east">E</span><span class="south">S</span><span class="west">W</span><div class="qibla-arrow" style="transform:rotate(\${bearing - (S.compassHeading || 0)}deg)"><i></i><b>⌃</b></div><div class="compass-center">⌖</div></div></div>
+      <p class="compass-status" data-heading>\${S.compassHeading == null ? txt('الزاوية محسوبة من الشمال الجغرافي','Angle mesuré depuis le nord géographique','Bearing from geographic north') : Math.round(S.compassHeading)+'°'}</p>
+      <button class="btn compass-btn" data-act="compass">\${txt('تشغيل البوصلة','Activer la boussole','Enable compass')}</button>
+      <p class="meta">\${txt('ضع الهاتف بشكل أفقي وابتعد عن الأجسام المعدنية لتحسين الدقة.','Tenez le téléphone à plat et éloignez-le des objets métalliques.','Hold the phone flat and keep it away from metal objects.')}</p></section>
+      <section class="prayer-panel"><div class="section-heading"><div><small>\${txt('مواقيت اليوم','HORAIRES DU JOUR','TODAY')}</small><h3>\${txt('أوقات الصلاة','Heures de prière','Prayer times')}</h3></div><span class="location-chip">⌖ \${txt('موقعي الحالي','Ma position','My location')}</span></div>
+      \${next ? \`<div class="next-prayer"><small>\${txt('الصلاة القادمة','PROCHAINE PRIÈRE','NEXT PRAYER')}</small><strong>\${next.label}</strong><b>\${next.time}</b>\${next.tomorrow ? \`<small>\${txt('غدًا','Demain','Tomorrow')}</small>\` : ''}</div>\` : ''}
+      <div class="prayer-grid">\${times || \`<p class="meta">\${S.prayerError || txt('جارٍ تحميل المواقيت…','Chargement des horaires…','Loading prayer times…')}</p>\`}</div>
+      \${S.prayerError ? \`<p class="warn">\${esc(S.prayerError)}</p><button class="btn" data-act="refresh-prayer">\${txt('إعادة المحاولة','Réessayer','Retry')}</button>\` : ''}
+      <p class="meta">\${S.prayerData?.timezone ? esc(S.prayerData.timezone)+' · ' : ''}\${txt('المواقيت محسوبة آليًا حسب الإحداثيات. قد تختلف دقائق قليلة عن إعلان المسجد المحلي.','Calcul automatique selon les coordonnées. Quelques minutes d’écart sont possibles avec la mosquée locale.','Calculated from your coordinates. Local mosque announcements may differ by a few minutes.')}</p></section>
+      <button class="btn wide" data-act="locate">\${txt('تحديث موقعي والمواقيت','Actualiser ma position et les horaires','Refresh location and times')}</button>\`;
+  },
+  duas() {
+    const ar = S.lang === 'ar', fr = S.lang === 'fr';
+    const title = (a,f,e) => ar ? a : fr ? f : e;
+    const items = [
+      {where:['عند دخول أي مسجد، ومنها المسجد الحرام والمسجد النبوي','À l’entrée de toute mosquée, y compris les deux mosquées saintes','When entering any mosque, including the two holy mosques'],name:['دعاء دخول المسجد','Entrer dans la mosquée','Entering a mosque'],dua:'اللَّهُمَّ افْتَحْ لِي أَبْوَابَ رَحْمَتِكَ',meaning:['اللهم افتح لي أبواب رحمتك.','Ô Allah, ouvre-moi les portes de Ta miséricorde.','O Allah, open the gates of Your mercy for me.'],ref:'صحيح مسلم 713',url:'https://sunnah.com/muslim/6/82',kind:'auth'},
+      {where:['عند الخروج من المسجد','À la sortie de la mosquée','When leaving the mosque'],name:['دعاء الخروج','Sortir de la mosquée','Leaving a mosque'],dua:'اللَّهُمَّ إِنِّي أَسْأَلُكَ مِنْ فَضْلِكَ',meaning:['اللهم إني أسألك من فضلك.','Ô Allah, je Te demande de Ta grâce.','O Allah, I ask You for Your bounty.'],ref:'صحيح مسلم 713',url:'https://sunnah.com/muslim/6/82',kind:'auth'},
+      {where:['بين الركن اليماني والحجر الأسود أثناء الطواف','Entre l’angle yéménite et la Pierre noire pendant le Tawaf','Between the Yemeni Corner and the Black Stone during Tawaf'],name:['دعاء بين الركنين','Entre les deux angles','Between the two corners'],dua:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',meaning:['ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار.','Seigneur, accorde-nous un bien ici-bas et un bien dans l’au-delà, et protège-nous du châtiment du Feu.','Our Lord, grant us good in this world and the Hereafter, and protect us from the punishment of the Fire.'],ref:'القرآن 2:201؛ سنن أبي داود 1892',url:'https://risala.prh.gov.sa/en/content/51',kind:'auth'},
+      {where:['عند الصفا ثم المروة أثناء السعي','À Safa puis à Marwa pendant le Sa’i','At Safa and then Marwa during Sa’i'],name:['ذكر الصفا والمروة','Dhikr de Safa et Marwa','Safa and Marwa remembrance'],dua:'إِنَّ الصَّفَا وَالْمَرْوَةَ مِنْ شَعَائِرِ اللَّهِ ۖ أَبْدَأُ بِمَا بَدَأَ اللَّهُ بِهِ',meaning:['إن الصفا والمروة من شعائر الله، أبدأ بما بدأ الله به.','Safa et Marwa font partie des rites d’Allah. Je commence par ce qu’Allah a commencé.','Indeed, Safa and Marwa are among the symbols of Allah. I begin with what Allah began with.'],ref:'صحيح مسلم 1218',url:'https://sunnah.com/muslim:1218a',kind:'auth'},
+      {where:['على الصفا والمروة بعد استقبال القبلة؛ يُقال الذكر ثم يدعو بما شاء','Sur Safa et Marwa, face à la Qibla ; réciter le dhikr puis invoquer librement','At Safa and Marwa, facing the Qibla; recite the remembrance then make personal dua'],name:['الذكر على الصفا والمروة','Dhikr sur Safa et Marwa','Remembrance at Safa and Marwa'],dua:'لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، لَهُ الْمُلْكُ وَلَهُ الْحَمْدُ وَهُوَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ',meaning:['لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير.','Nulle divinité n’est digne d’adoration sauf Allah, seul, sans associé. À Lui la royauté et la louange, et Il est capable de toute chose.','There is no deity but Allah alone, without partner. His is the dominion and praise, and He has power over all things.'],ref:'صحيح مسلم 1218؛ يُكرر الذكر الوارد ثم يدعو',url:'https://sunnah.com/muslim:1218a',kind:'auth'},
+      {where:['عند رؤية الكعبة أو في أي موضع من الحرم','En voyant la Kaaba ou partout dans le Haram','When seeing the Kaaba or anywhere in the Haram'],name:['الدعاء بما تحتاجه','Invocation personnelle','Personal supplication'],dua:'ادْعُ اللَّهَ بِمَا شِئْتَ مِنْ خَيْرِ الدُّنْيَا وَالْآخِرَةِ',meaning:['ادعُ الله بما تريد من خير الدنيا والآخرة. لا يثبت دعاء مخصوص صحيح لمجرد رؤية الكعبة.','Invoquez Allah pour le bien de ce monde et de l’au-delà. Aucun texte authentique n’établit une formule particulière à la simple vue de la Kaaba.','Ask Allah for the good of this life and the next. No specific authentic formula is established solely for seeing the Kaaba.'],ref:'تنبيه علمي: لا يُنسب دعاء مخصوص إلى رؤية الكعبة بلا دليل',url:'https://risala.prh.gov.sa/en/content/51',kind:'note'},
+      {where:['في المسجد النبوي عند السلام على النبي ﷺ','Dans la Mosquée du Prophète, lors du salut au Prophète ﷺ','At the Prophet’s Mosque when offering salam to the Prophet ﷺ'],name:['السلام على النبي ﷺ','Salutation au Prophète ﷺ','Offering salam to the Prophet ﷺ'],dua:'السَّلَامُ عَلَيْكَ يَا رَسُولَ اللَّهِ',meaning:['السلام عليك يا رسول الله. ويُصلي الزائر على النبي ﷺ ويدعو الله لنفسه دون اعتقاد دعاء خاص لازم لهذا الموضع.','Que la paix soit sur toi, ô Messager d’Allah. Le visiteur prie sur le Prophète et invoque Allah, sans croire à une formule obligatoire propre à cet endroit.','Peace be upon you, O Messenger of Allah. Send blessings upon the Prophet and make dua to Allah; no obligatory special formula is assigned to this spot.'],ref:'صيغة سلام عامة؛ لا تُجعل دعاءً مخصوصًا ثابتًا',url:'https://risala.prh.gov.sa/en/content/51',kind:'note'}
+    ];
+    const cards = items.map(x => \`<article class="dua-card"><div class="dua-meta"><span>\${title(x.name[0],x.name[1],x.name[2])}</span><small>\${title('أين ومتى؟','OÙ ET QUAND ?','WHERE & WHEN')}</small></div><p class="dua-where">\${title(x.where[0],x.where[1],x.where[2])}</p><blockquote><p class="ar" lang="ar" dir="rtl">\${x.dua}</p></blockquote><p>\${title(x.meaning[0],x.meaning[1],x.meaning[2])}</p><p class="meta">\${x.ref} · <a class="link" href="\${x.url}" target="_blank" rel="noopener noreferrer">\${title('المصدر والتحقق','Source et vérification','Source & verification')}</a></p></article>\`).join('');
+    return \`<div class="top"><a class="iconbtn" href="#home" aria-label="\${t('back')}">\${ICONS.back}</a><h2>\${title('الأدعية الصحيحة حسب المكان','Invocations authentiques par lieu','Authentic duas by place')}</h2></div><p class="meta">\${title('اختر المكان لتعرف ما ورد من ذكر أو دعاء، ومتى يقال. لا يوجد دعاء ثابت لكل شوط من الطواف، ولا نخصص دعاءً بلا دليل.','Retrouvez les invocations rapportées et le moment où les dire. Aucun texte authentique ne fixe une invocation différente pour chaque tour du Tawaf.','Find reported invocations and when to say them. No authentic text prescribes a different dua for each Tawaf circuit.')}</p><div class="dua-list">\${cards}</div><p class="warn">\${title('الأدعية الشخصية جائزة في أي وقت وبأي لغة، أما تخصيص مكان أو وقت بذكر معين فيحتاج إلى دليل صحيح.','Les invocations personnelles sont permises à tout moment et dans toute langue. Attribuer une formule à un lieu ou un moment précis exige une preuve fiable.','Personal supplications may be made at any time and in any language. Assigning a specific formula to a place or moment requires sound evidence.')}</p>\`;
   },
   gates() {
     const gates = [
@@ -228,20 +332,26 @@ const share = async (text) => {
 };
 function locate() {
   if (!navigator.geolocation) { S.posMsg = t('geoError'); return render(); }
-  navigator.geolocation.getCurrentPosition((g) => { S.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; S.posMsg = ''; render(); },
-    () => { S.posMsg = t('geoError'); render(); }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
+  if (S.locating) return;
+  S.locating = true; S.posMsg = ''; render();
+  navigator.geolocation.getCurrentPosition(async (g) => {
+    S.pos = { lat: g.coords.latitude, lon: g.coords.longitude }; S.posMsg = ''; S.locating = false;
+    await loadPrayerTimes(); render();
+  }, () => { S.locating = false; S.posMsg = t('geoError'); render(); }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
 }
 
 function render() {
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
-  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
+  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
   $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
-  const tab = { home: 'home', city: 'home', list: 'home', place: 'home', gates: 'home', mapcity: 'map' }[route] || route;
-  document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', guide: 'book', plan: 'plan' }[n.dataset.tab]]; });
+  const tab = { home: 'home', city: 'home', list: 'home', place: 'home', gates: 'home', duas: 'home', guide: 'home', mapcity: 'map' }[route] || route;
+  document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', prayer: 'compass', plan: 'plan' }[n.dataset.tab]]; });
   $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
   const off = $('#off'); off.hidden = navigator.onLine; off.textContent = t('offline');
   if (route === 'map') drawPlan();
+  if (route === 'prayer' && !S.pos && !S.locating) locate();
+  if (route === 'prayer' && S.pos && !S.prayerData && !S.prayerError) loadPrayerTimes().then(render);
   document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
 }
 let lastRoute = '';
@@ -249,7 +359,7 @@ addEventListener('hashchange', () => { const key = location.hash.split('/').slic
 addEventListener('online', render); addEventListener('offline', render);
 
 const ACT = {
-  locate, more() { S.f.n += 40; render(); },
+  locate, compass() { startCompass(); }, async 'refresh-prayer'() { await loadPrayerTimes(); render(); }, more() { S.f.n += 40; render(); },
   fav(id) { S.favs = S.favs.includes(id) ? S.favs.filter((x) => x !== id) : [...S.favs, id]; store.set('favs', S.favs); render(); },
   copy(_, el) { navigator.clipboard?.writeText(el.dataset.v).then(() => toast(t('copied')), () => {}); },
   'share-place'(id) { const p = place(id); share([nm(p), p.lat != null ? `${p.lat}, ${p.lon}` : '', p.lat != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.lat},${p.lon}`)}` : ''].filter(Boolean).join('\n')); },
@@ -322,5 +432,6 @@ document.addEventListener('click', (e) => {
   if (h) location.hash = 'place/' + encodeURIComponent(h.id);
 });
 S.mapCity = 'makkah';
+setInterval(() => { if (location.hash.startsWith('#prayer') && S.prayerData) render(); }, 60000);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !location.hostname.includes('appassets')) navigator.serviceWorker.register('sw.js').catch(() => {});
 loadBank().then(() => { lastRoute = location.hash.split('/').slice(0, 3).join('/'); render(); });
