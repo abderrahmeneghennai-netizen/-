@@ -331,6 +331,42 @@ function drawPlan() {
 const share = async (text) => {
   try { if (window.AndroidShare) return window.AndroidShare.share(text); if (navigator.share) return await navigator.share({ text }); await navigator.clipboard.writeText(text); toast(t('copied')); } catch { /* annulé */ }
 };
+function geoWelcome(state, message = '') {
+  let box = document.getElementById('geo-welcome');
+  if (!box) {
+    const style = document.createElement('style');
+    style.id = 'geo-welcome-style';
+    style.textContent = `
+      #geo-welcome{position:fixed;inset:0;z-index:100000;background:rgba(3,10,20,.78);display:grid;place-items:center;padding:22px;backdrop-filter:blur(7px)}
+      #geo-welcome[hidden]{display:none}
+      #geo-welcome .gw-card{width:min(100%,390px);background:#11233d;color:#f7f4ec;border:1px solid rgba(229,189,104,.55);border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px #0008}
+      #geo-welcome .gw-pin{font-size:38px;color:#e5bd68;margin-bottom:10px}
+      #geo-welcome h2{font-size:21px;margin:4px 0 12px}
+      #geo-welcome p{line-height:1.8;color:#d5deeb;margin:0 0 18px}
+      #geo-welcome button{width:100%;border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:700;background:#e5bd68;color:#081426;cursor:pointer}
+      #geo-welcome button:disabled{opacity:.8;cursor:default}
+      #geo-welcome .gw-later{background:transparent;color:#d5deeb;border:1px solid #52647c;margin-top:9px}
+    `;
+    document.head.append(style);
+    box = document.createElement('div');
+    box.id = 'geo-welcome';
+    box.dir = 'rtl';
+    document.body.append(box);
+    box.addEventListener('click', (e) => {
+      const action = e.target.closest('[data-geo-welcome]');
+      if (!action) return;
+      if (action.dataset.geoWelcome === 'close') box.hidden = true;
+      if (action.dataset.geoWelcome === 'retry') { geoWelcome('loading'); locate(); }
+      if (action.dataset.geoWelcome === 'later') box.hidden = true;
+    });
+  }
+  const ar = S.lang === 'ar';
+  const title = state === 'done' ? (ar ? 'تم تحديد موقعك بنجاح' : 'Location found') : state === 'error' ? (ar ? 'تعذر تحديد موقعك' : 'Could not find your location') : (ar ? 'تحديد موقعك' : 'Finding your location');
+  const body = state === 'done' ? (ar ? 'أصبح بإمكان رفيق الحرمين عرض الأماكن الأقرب إليك ومواقيت الصلاة حسب موقعك.' : 'Nearby places and local prayer times are ready.') : state === 'error' ? (message || (ar ? 'تحقق من تفعيل GPS والسماح للتطبيق باستخدام الموقع.' : 'Check GPS and location permission.')) : (ar ? 'نحدد موقعك الآن لعرض الأماكن الأقرب إليك ومواقيت الصلاة بدقة.' : 'We are locating you to show nearby places and local prayer times.');
+  const button = state === 'done' ? (ar ? 'متابعة' : 'Continue') : state === 'error' ? (ar ? 'إعادة المحاولة' : 'Try again') : (ar ? 'جارٍ تحديد الموقع…' : 'Locating…');
+  box.innerHTML = `<div class="gw-card"><div class="gw-pin">⌖</div><h2>${title}</h2><p>${body}</p><button data-geo-welcome="${state === 'done' ? 'close' : state === 'error' ? 'retry' : 'wait'}" ${state === 'loading' ? 'disabled' : ''}>${button}</button>${state === 'error' ? `<button class="gw-later" data-geo-welcome="later">${ar ? 'المتابعة دون تحديد الموقع' : 'Continue without location'}</button>` : ''}</div>`;
+  box.hidden = false;
+}
 function locate() {
   if (!navigator.geolocation) {
     S.posMsg = S.lang === 'ar' ? 'خدمة تحديد الموقع غير متاحة على هذا الجهاز.' : t('geoError');
@@ -341,7 +377,7 @@ function locate() {
   navigator.geolocation.getCurrentPosition(async (g) => {
     S.pos = { lat: g.coords.latitude, lon: g.coords.longitude };
     S.posMsg = ''; S.locating = false;
-    await loadPrayerTimes(); render();
+    await loadPrayerTimes(); geoWelcome('done'); render();
   }, (err) => {
     S.locating = false;
     S.posMsg = S.lang === 'ar'
@@ -349,7 +385,7 @@ function locate() {
         : err?.code === 2 ? 'تعذر تحديد الموقع. فعّل GPS وتأكد من توفر إشارة الموقع.'
         : 'استغرق تحديد الموقع وقتًا طويلًا. فعّل GPS وحاول مرة أخرى.')
       : t('geoError');
-    render();
+    geoWelcome('error', S.posMsg); render();
   }, { enableHighAccuracy: false, timeout: 30000, maximumAge: 300000 });
 }
 
@@ -512,4 +548,4 @@ S.mapCity = 'makkah';
 store.set('lang', 'ar');
 setInterval(() => { if (location.hash.startsWith('#prayer') && S.prayerData) render(); }, 60000);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !location.hostname.includes('appassets')) navigator.serviceWorker.register('sw.js').catch(() => {});
-loadBank().then(() => { lastRoute = location.hash.split('/').slice(0, 3).join('/'); render(); });
+loadBank().then(() => { lastRoute = location.hash.split('/').slice(0, 3).join('/'); geoWelcome('loading'); locate(); render(); });
