@@ -12,7 +12,7 @@ const S = {
   theme: store.get('theme', 'dark'),
   favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []), reviews: store.get('reviews', {}),
   bank: {}, pos: null, posMsg: '', geoAttempted: false, editing: null, prayerData: null, prayerError: '', locating: false, compassOn: false, compassHeading: null,
-  f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', n: 40 },
+  f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', radius: 'all', n: 40 },
   mapCat: 'all', mapZoom: 1000, mapHits: []
 };
 const $ = (s, r = document) => r.querySelector(s);
@@ -158,13 +158,15 @@ const V = {
     const base = cat === 'search' ? (S.bank[c]?.places || []) : (S.bank[c]?.places || []).filter((p) => p.cat === cat);
     const sectors = [...new Set(base.map((p) => p.sector).filter(Boolean))].sort();
     let list = filterPlaces(base, S.f).map((p) => (p.city = c, p));
+    if (S.pos && S.f.radius !== 'all') list = list.filter((p) => { const d = distOf(p); return d != null && d <= Number(S.f.radius); });
     list.sort(S.f.sort === 'name' ? (a, b) => nm(a).localeCompare(nm(b), S.lang) : S.f.sort === 'stars' ? (a, b) => (b.stars || 0) - (a.stars || 0) : (a, b) => (distOf(a) ?? 1e9) - (distOf(b) ?? 1e9));
     const shown = list.slice(0, S.f.n);
     const opt = (v, l, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${l}</option>`;
     return `<div class="top"><a class="iconbtn" href="#city/${c}" aria-label="${t('back')}">${ICONS.back}</a><h2>${cat === 'search' ? t('search') : t(cat)} · ${STR[c][S.lang]}</h2></div>
     <div class="searchbar">${ICONS.search}<input type="search" id="q" value="${esc(S.f.q)}" placeholder="${t('search')}" autocomplete="off"></div>
     <div class="chips"><button class="chip" data-act="locate">${ICONS.locate} ${S.pos ? '✓ ' : ''}${t('myPos')}</button>
-      <select data-f="sort" aria-label="${t('sort')}">${opt('dist', t('byDist'), S.f.sort)}${opt('name', t('byName'), S.f.sort)}${opt('stars', t('byStars'), S.f.sort)}</select></div>
+      <select data-f="sort" aria-label="${t('sort')}">${opt('dist', t('byDist'), S.f.sort)}${opt('name', t('byName'), S.f.sort)}${opt('stars', t('byStars'), S.f.sort)}</select>
+      <select data-f="radius" aria-label="نطاق البحث">${opt('all', S.lang === 'ar' ? 'كل المسافات' : S.lang === 'fr' ? 'Toutes distances' : 'Any distance', S.f.radius)}${opt(500, S.lang === 'ar' ? 'أقل من 500 م' : '< 500 m', S.f.radius)}${opt(1000, '1 km', S.f.radius)}${opt(3000, '3 km', S.f.radius)}${opt(5000, '5 km', S.f.radius)}${opt(10000, '10 km', S.f.radius)}</select></div>
     ${cat === 'hotels' || cat === 'restaurants' || sectors.length ? `<details class="filters"><summary>${t('filters')}</summary><div class="fgrid">
       <label>${t('stars')}<select data-f="stars">${opt('', t('all'), S.f.stars)}${[5, 4, 3, 2, 1].map((n) => opt(n, '★'.repeat(n), S.f.stars)).join('')}</select></label>
       <label>${t('price')}<select data-f="price">${opt('', t('all'), S.f.price)}${opt('free', t('free'), S.f.price)}${opt('paid', t('paid'), S.f.price)}${opt('conditional', t('conditional'), S.f.price)}</select></label>
@@ -421,7 +423,7 @@ function render() {
   document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
 }
 let lastRoute = '';
-addEventListener('hashchange', () => { const key = location.hash.split('/').slice(0, 3).join('/'); if (key !== lastRoute) S.f = { ...S.f, q: '', n: 40, price: '', stars: '', sector: '', wheelchair: false, wifi: false }; lastRoute = key; render(); scrollTo(0, 0); });
+addEventListener('hashchange', () => { const key = location.hash.split('/').slice(0, 3).join('/'); if (key !== lastRoute) S.f = { ...S.f, q: '', n: 40, price: '', stars: '', sector: '', wheelchair: false, wifi: false, radius: 'all' }; lastRoute = key; render(); scrollTo(0, 0); });
 addEventListener('online', render); addEventListener('offline', render);
 
 const ACT = {
