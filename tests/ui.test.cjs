@@ -39,7 +39,7 @@ const MOCK = { at: '2026-12-20', places: [
     assert.equal(await p.locator('.place-result .maplink').count(), 2);
     await p.goto('http://localhost:8099/#list/madinah/toilets');
     await p.waitForSelector('.place-result .maplink');
-    assert.match(await p.locator('.place-result .maplink').first().getAttribute('href'), /google\\.com\\/maps/);
+    assert.match(await p.locator('.place-result .maplink').first().getAttribute('href'), /google\.com\/maps/);
   });
   await ok('lieu documenté avec photo + crédit de licence', async () => { await p.goto('http://localhost:8099/#place/lm-nabawi'); await p.waitForSelector('img.photo'); assert.match(await p.locator('main').innerText(), /CC BY-SA 4\.0/); assert.match(await p.locator('.badge').innerText(), /Documenté/); });
   await ok('lieu sans photo : repère de catégorie, aucune image inventée', async () => { await p.goto('http://localhost:8099/#place/osm-n1'); await p.waitForSelector('.photo.ph'); assert.equal(await p.locator('img.photo').count(), 0); });
