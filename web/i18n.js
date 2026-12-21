@@ -3,7 +3,7 @@ export const STR = {
   app: K('رفيق الحرمين', 'Rafiq Al Haramain', 'Rafiq Al Haramain'),
   slogan: K('رفيقك في مكة المكرمة والمدينة المنورة', 'Votre compagnon à La Mecque et à Médine', 'Your companion in Makkah and Madinah'),
   home: K('الرئيسية', 'Accueil', 'Home'), map: K('الخريطة', 'Plan', 'Plan'), favs: K('المفضلة', 'Favoris', 'Favorites'),
-  guide: K('العمرة', 'Omra', 'Umrah'), plan: K('برنامجي', 'Programme', 'My plan'),
+  guide: K('العمرة', 'Omra', 'Umrah'), prayer: K('القبلة والصلاة', 'Qibla & prières', 'Qibla & prayer'), plan: K('برنامجي', 'Programme', 'My plan'),
   makkah: K('مكة المكرمة', 'La Mecque', 'Makkah'), madinah: K('المدينة المنورة', 'Médine', 'Madinah'),
   makkahSub: K('بيت الله الحرام', 'Masjid al-Haram', 'Masjid al-Haram'), madinahSub: K('المسجد النبوي الشريف', 'Masjid an-Nabawi', 'Masjid an-Nabawi'),
   landmarks: K('معالم ومزارات', 'Lieux importants', 'Landmarks'), mosques: K('مساجد', 'Mosquées', 'Mosques'), hotels: K('فنادق وإقامة', 'Hôtels et hébergements', 'Hotels and stays'),
