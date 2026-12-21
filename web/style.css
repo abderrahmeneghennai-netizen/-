@@ -84,3 +84,9 @@ dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);c
 .gal figure{flex:0 0 92%;margin:0;scroll-snap-align:center;min-width:0}.gal figure:only-child{flex-basis:100%}
 .gal img.photo{height:clamp(190px,52vw,320px)}.gal figcaption{font-size:.78rem;color:var(--muted);margin-top:4px;overflow-wrap:anywhere}
 .nophoto{flex-direction:column;gap:6px;height:clamp(150px,40vw,220px);display:flex;align-items:center;justify-content:center;color:#E5BD68}.nophoto svg{width:48px;height:48px}
+
+/* Overrides verified for the city artwork and centered place action. */
+.dest.makkah .dest-in{background:linear-gradient(90deg,rgba(8,20,28,.72),rgba(8,20,28,.18)),url('makkah-bg.svg') center/cover no-repeat!important}
+.dest.madinah .dest-in{background:linear-gradient(90deg,rgba(8,20,28,.72),rgba(8,20,28,.18)),url('madinah-bg.svg') center/cover no-repeat!important}
+.place-map-action{display:flex!important;justify-content:center!important;align-items:center!important;width:100%}
+.place-map-action>.btn{margin-inline:auto}
