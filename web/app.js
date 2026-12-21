@@ -127,19 +127,25 @@ async function startCompass() {
   }
 }
 
+function homePrayerCard() {
+  const ar = S.lang === 'ar', fr = S.lang === 'fr';
+  const txt = (a,f,e) => ar ? a : fr ? f : e;
+  if (!S.pos) return `<section class="home-prayer"><div class="home-prayer-head"><div><small>${txt('مواقيت الصلاة','HORAIRES DE PRIÈRE','PRAYER TIMES')}</small><h2>${txt('مواقيت الصلاة حسب موقعك','Selon votre position','Based on your location')}</h2></div><span>◷</span></div><p>${txt('فعّل الموقع لعرض مواقيت الصلاة في مدينتك.','Activez la localisation pour afficher les horaires.','Enable location to show local prayer times.')}</p><button class="btn gold wide" data-act="locate">${S.locating ? txt('جارٍ تحديد الموقع…','Localisation…','Locating…') : txt('تحديد موقعي','Utiliser ma position','Use my location')}</button>${S.posMsg ? `<p class="warn">${esc(S.posMsg)}</p>` : ''}</section>`;
+  const names = ar ? [['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']] : fr ? [['Fajr','Fajr'],['Sunrise','Lever du soleil'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']] : [['Fajr','Fajr'],['Sunrise','Sunrise'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']];
+  const clean = v => String(v || '--:--').split(' ')[0];
+  const times = S.prayerData?.timings ? names.map(([k,n]) => `<div class="home-prayer-time"><span>${n}</span><b>${clean(S.prayerData.timings[k])}</b></div>`).join('') : '';
+  const next = names.filter(x => x[0] !== 'Sunrise').map(([k,n]) => ({name:n,time:clean(S.prayerData?.timings?.[k])})).find(x => x.time !== '--:--' && (()=>{const [h,m]=x.time.split(':').map(Number),d=new Date();d.setHours(h,m,0,0);return d>new Date()})());
+  return `<section class="home-prayer"><div class="home-prayer-head"><div><small>${txt('مواقيت الصلاة','HORAIRES DE PRIÈRE','PRAYER TIMES')}</small><h2>${txt('مواقيت الصلاة','Heures de prière','Prayer times')}</h2></div><span class="location-chip">⌖ ${txt('موقعي الحالي','Ma position','My location')}</span></div>${next ? `<div class="home-next"><small>${txt('الصلاة القادمة','PROCHAINE PRIÈRE','NEXT PRAYER')}</small><b>${next.name}</b><strong>${next.time}</strong></div>` : ''}<div class="home-prayer-grid">${times || `<p class="meta">${S.prayerError || txt('جارٍ تحميل المواقيت…','Chargement…','Loading…')}</p>`}</div>${S.prayerError ? `<button class="btn" data-act="refresh-prayer">${txt('إعادة المحاولة','Réessayer','Retry')}</button>` : ''}</section>`;
+}
+
 const V = {
   home() {
     const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
-    const feature = (href, icon, ar, fr, desc) => `<a class="feature-card" href="#${href}"><span class="feature-icon">${icon}</span><span><b>${ar}</b><em>${desc}</em></span><i>›</i></a>`;
     return `<section class="hero hero-modern"><div class="hero-glow"></div><div class="hero-brand"><img src="logo.svg" alt="" width="58" height="58"><span class="live-pill"><i></i> ${S.lang === 'ar' ? 'دليلك في الحرمين' : S.lang === 'fr' ? 'Votre guide des lieux saints' : 'Your Haramain companion'}</span></div><h1>${t('app')}</h1><p>${S.lang === 'ar' ? 'رحلتك في مكة والمدينة… أقرب وأسهل' : S.lang === 'fr' ? 'Votre séjour à La Mecque et Médine, en toute simplicité' : 'Explore Makkah and Madinah with ease'}</p></section>
+    ${homePrayerCard()}
     <div class="dests dest-modern">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
-    <section class="feature-section"><div class="section-heading"><div><small>${S.lang === 'ar' ? 'خدمات ذكية' : S.lang === 'fr' ? 'SERVICES ESSENTIELS' : 'ESSENTIAL TOOLS'}</small><h2>${S.lang === 'ar' ? 'كل ما تحتاجه في مكان واحد' : S.lang === 'fr' ? 'Tout ce dont vous avez besoin' : 'Everything you need'}</h2></div></div>
-    <div class="feature-grid">
-      ${feature('prayer','◉','القبلة وأوقات الصلاة','Qibla & prayer times',S.lang === 'ar' ? 'حسب موقعك الحالي' : S.lang === 'fr' ? 'Selon votre position' : 'Based on your location')}
-      ${feature('gates','▤','أبواب المسجد الحرام','Portes de la Mosquée sacrée',S.lang === 'ar' ? 'شرح الأبواب ومداخلها' : S.lang === 'fr' ? 'Accès et destinations' : 'Entrances and destinations')}
-      ${feature('duas','۞','الأدعية الصحيحة','Invocations authentiques',S.lang === 'ar' ? 'متى وأين تُقال' : S.lang === 'fr' ? 'Quand et où les réciter' : 'When and where to say them')}
-      ${feature('guide','✧','دليل المناسك','Guide des rites',S.lang === 'ar' ? 'خطوات ومعلومات مفيدة' : S.lang === 'fr' ? 'Étapes et conseils utiles' : 'Steps and useful guidance')}
-    </div></section>
+    <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
+    <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
     <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
     <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
   },
@@ -355,7 +361,7 @@ function locate() {
 
 const DRAWER_GROUPS = [
   { title: 'الخدمات الأساسية', items: [
-    ['prayer','القبلة ومواقيت الصلاة','prayer'],
+    ['prayer','القبلة','prayer'],
     ['map','الخريطة والأماكن','map'],
     ['gates','أبواب المسجد الحرام','gates']
   ]},
@@ -394,8 +400,7 @@ const DRAWER_GROUPS = [
     ['plan','خطتي وجدولي','plan']
   ]},
   { title: 'التطبيق', items: [
-    ['home','الرئيسية','home'],
-    ['map','خريطة الأماكن','map']
+    ['home','الرئيسية','home']
   ]}
 ];
 function drawDrawer() {
@@ -415,13 +420,11 @@ function render() {
   const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
   drawDrawer();
   $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
-  const tab = { home: 'home', city: 'home', list: 'home', place: 'home', gates: 'home', duas: 'home', guide: 'home', mapcity: 'map' }[route] || route;
-  document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', prayer: 'compass', plan: 'plan' }[n.dataset.tab]]; });
   $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
   const off = $('#off'); off.hidden = navigator.onLine; off.textContent = t('offline');
   if (route === 'map') drawPlan();
-  if (route === 'prayer' && !S.pos && !S.locating && !S.geoAttempted) locate();
-  if (route === 'prayer' && S.pos && !S.prayerData && !S.prayerError) loadPrayerTimes().then(render);
+  if ((route === 'home' || route === 'prayer') && !S.pos && !S.locating && !S.geoAttempted) locate();
+  if ((route === 'home' || route === 'prayer') && S.pos && !S.prayerData && !S.prayerError) loadPrayerTimes().then(render);
   document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = t(e.dataset.t); });
 }
 let lastRoute = '';
@@ -474,7 +477,6 @@ document.addEventListener('click', (e) => {
   }
 
   const el = e.target.closest('[data-act]'); if (el) { ACT[el.dataset.act]?.(el.dataset.id, el); return; }
-  const tab = e.target.closest('nav button'); if (tab) location.hash = tab.dataset.tab;
   if (e.target.closest('#theme')) { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); render(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer-backdrop').hidden) { $('#drawer-backdrop').hidden = true; $('#menu-toggle').setAttribute('aria-expanded', 'false'); } });
