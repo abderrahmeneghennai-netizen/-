@@ -18,6 +18,12 @@ const S = {
 const $ = (s, r = document) => r.querySelector(s);
 const t = (k) => STR[k]?.[S.lang] ?? k;
 const CITIES = ['makkah', 'madinah'];
+const GATE_UI = {
+  ar: { button: 'أبواب المسجد الحرام', heading: 'أبواب المسجد الحرام', main: 'من الأبواب الرئيسية الخمسة', go: 'الذهاب إلى الباب عبر Google Maps', intro: 'تعرف على وظيفة الأبواب الرئيسية وما الذي تساعدك على الوصول إليه داخل الحرم.', warning: 'تنبيه: قد تُغلق بعض الأبواب أو يتغير مسار الدخول والخروج حسب الزحام والموسم. اتبع اللوحات وتعليمات رجال الأمن؛ هذا الدليل للتعريف وليس بديلاً عن التوجيهات الميدانية.', sources: 'المصادر' },
+  fr: { button: 'Portes de la Mosquée sacrée', heading: 'Portes de la Mosquée sacrée', main: 'Parmi les cinq portes principales', go: 'Aller à la porte dans Google Maps', intro: 'Découvrez le rôle des principales portes et les zones auxquelles elles donnent accès.', warning: 'Attention : certaines portes peuvent être fermées et les itinéraires modifiés selon l’affluence ou la saison. Suivez les panneaux et les agents sur place.', sources: 'Sources' },
+  en: { button: 'Grand Mosque gates', heading: 'Grand Mosque gates', main: 'One of the five main gates', go: 'Open gate in Google Maps', intro: 'Learn what the main gates are used for and which areas they help you reach.', warning: 'Note: gates and routes may change with crowd levels and season. Follow signs and staff directions; this guide is informational only.', sources: 'Sources' }
+};
+
 const nm = (p) => p.name?.[S.lang] || p.name?.ar || p.name?.fr || p.name?.en || p.name?.x || t('unnamed');
 const pdesc = (p) => p.desc?.[S.lang] || p.desc?.fr || p.desc?.en || p.desc?.ar || '';
 const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + ' km');
@@ -79,6 +85,7 @@ const V = {
   city(c) {
     const items = CATS.map((k) => ({ k, n: catCount(c, k) }));
     return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${STR[c].ar} — ${STR[c].fr}</h2></div>
+    ${c === 'makkah' ? `<a class="btn gold wide gate-entry" href="#gates">${GATE_UI[S.lang].button}</a>` : ''}
     <form class="searchbar" data-search="${c}">${ICONS.search}<input type="search" name="q" placeholder="${t('search')}" autocomplete="off"></form>
     <div class="grid">${items.map(({ k, n }) => `<a class="cat${n ? '' : ' dim'}" href="#list/${c}/${k}">${ICONS[k]}<b>${t(k)}</b><small>${num(n)}</small></a>`).join('')}</div>
     ${S.bank[c]?.missing ? `<p class="warn">${t('empty')}</p>` : ''}`;
@@ -121,6 +128,34 @@ const V = {
       <textarea name="text" maxlength="250" rows="1" aria-label="${t('comment')}" placeholder="${t('comment')}"></textarea><button class="btn gold">${t('publish')}</button></form>
     ${rv.map((r) => `<article class="review-item"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}</section>
     <p class="meta source-last">${t('source')} : ${src}</p>`;
+  },
+  gates() {
+    const gates = [
+      { no: '1', name: { ar: 'باب الملك عبدالعزيز', fr: 'Porte du roi Abdelaziz', en: 'King Abdulaziz Gate' },
+        desc: { ar: 'أحد الأبواب الرئيسية الخمسة. يذكر دليل وزارة الحج والعمرة هذا الباب ضمن المداخل التي تتيح الوصول إلى صحن المطاف مباشرة؛ لذلك فهو خيار معروف لمن يتجه للطواف.', fr: 'L’une des cinq portes principales. Le guide du ministère cite cette porte parmi les accès directs à la zone du Tawaf.', en: 'One of the five main gates. The Ministry guide lists it among the entrances giving direct access to the Tawaf area.' } },
+      { no: '79', name: { ar: 'باب الملك فهد', fr: 'Porte du roi Fahd', en: 'King Fahd Gate' },
+        desc: { ar: 'أحد الأبواب الرئيسية الخمسة، ومن المداخل التي تتيح الوصول مباشرة إلى صحن المطاف وفق دليل وزارة الحج والعمرة. توجد حوله مداخل ومسارات للتوسعة؛ اتبع اللوحات داخل المسجد.', fr: 'L’une des cinq portes principales et un accès direct à la zone du Tawaf selon le guide du ministère. Suivez les panneaux à l’intérieur.', en: 'One of the five main gates and a direct access to the Tawaf area according to the Ministry guide. Follow the signs inside.' } },
+      { no: '62', name: { ar: 'باب العمرة', fr: 'Porte de la Omra', en: 'Umrah Gate' },
+        desc: { ar: 'أحد الأبواب الرئيسية الخمسة. يذكر دليل العمرة باب العمرة ضمن المداخل التي يمكن الوصول منها إلى صحن المطاف. قد تتغير مسارات الدخول حسب تنظيم الحشود.', fr: 'L’une des cinq portes principales. Le guide de la Omra cite cette porte parmi les accès possibles à la zone du Tawaf. Les parcours peuvent changer selon l’affluence.', en: 'One of the five main gates. The Umrah guide lists it as an access to the Tawaf area. Routes may change with crowd management.' } },
+      { no: '100', name: { ar: 'باب الملك عبدالله', fr: 'Porte du roi Abdallah', en: 'King Abdullah Gate' },
+        desc: { ar: 'أحد الأبواب الرئيسية الخمسة، ويقع ضمن منطقة التوسعة السعودية الثالثة في الجهة الشمالية من المسجد بحسب خريطة الوصول في دليل الوزارة. اتبع اللوحات للوصول إلى الوجهة الداخلية المطلوبة.', fr: 'L’une des cinq portes principales, située dans le secteur nord de la troisième extension selon le plan d’accès du ministère. Suivez la signalisation intérieure.', en: 'One of the five main gates, in the northern area of the third Saudi expansion according to the Ministry access map. Follow the internal signs to your destination.' } },
+      { no: '45', name: { ar: 'باب الفتح', fr: 'Porte Al-Fath', en: 'Al-Fath Gate' },
+        desc: { ar: 'أحد الأبواب الرئيسية الخمسة المعتمدة. يسميه دليل وزارة الحج والعمرة ضمن الأبواب الرئيسية، لكنه لا يحدد في النص وجهة داخلية ثابتة لهذا الباب؛ لذلك اتبع اللوحات وتعليمات رجال التنظيم عند الوصول.', fr: 'L’une des cinq portes principales reconnues. Le guide du ministère la nomme, sans préciser une destination intérieure permanente ; suivez les panneaux et les consignes sur place.', en: 'One of the five recognised main gates. The Ministry guide names it but does not specify a fixed internal destination; follow signs and staff directions.' } }
+    ];
+    const title = GATE_UI[S.lang];
+    const cards = gates.map(g => {
+      const query = g.name[S.lang] + ' المسجد الحرام مكة';
+      const url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+      return `<article class="gate-card"><div class="gate-head"><span class="gate-number">${num(g.no)}</span><div><h3>${g.name[S.lang]}</h3><small>${title.main}</small></div></div><p>${g.desc[S.lang]}</p><a class="btn gold wide" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${title.go}</a></article>`;
+    }).join('');
+    const extra = S.lang === 'ar'
+      ? '<section class="gate-note"><h3>منافذ ومسارات مهمة أخرى</h3><p><b>باب السلام:</b> يذكره دليل الوزارة ضمن المداخل المؤدية إلى صحن المطاف.</p><p><b>جسور الشبيكة وأجياد والأرقم:</b> مسارات للوصول إلى المطاف من الطابق الأول.</p><p><b>باب الصفا وباب النبي وباب المروة وجسر المروة:</b> منافذ للخروج من منطقة المسعى وفق توجيهات الهيئة.</p></section>'
+      : S.lang === 'fr'
+        ? '<section class="gate-note"><h3>Autres accès et passages utiles</h3><p><b>Bab as-Salam :</b> cité par le guide du ministère parmi les accès à la zone du Tawaf.</p><p><b>Ponts d’Al-Shubaika, Ajyad et Al-Arqam :</b> passages vers le Tawaf depuis le premier étage.</p><p><b>Portes As-Safa, An-Nabi, Al-Marwah et pont Al-Marwah :</b> sorties depuis la zone du Sa’i selon les consignes de l’Autorité.</p></section>'
+        : '<section class="gate-note"><h3>Other useful entrances and routes</h3><p><b>Bab as-Salam:</b> listed by the Ministry guide as an access to the Tawaf area.</p><p><b>Al-Shubaika, Ajyad and Al-Arqam bridges:</b> routes to the Tawaf area from the first floor.</p><p><b>As-Safa, An-Nabi and Al-Marwah gates and Al-Marwah Bridge:</b> exits from the Sa’i area according to Authority directions.</p></section>';
+    const warning = title.warning;
+    const sources = '<p class="meta gate-sources">' + title.sources + ' : <a class="link" href="https://haj.gov.sa/-/media/Project/HAJJ/Awareness-Guides/UMRAH-VISIT-GUIDE/Arabic/AR-Umrah-Visit-Guide.pdf" target="_blank" rel="noopener">وزارة الحج والعمرة</a> · <a class="link" href="https://www.spa.gov.sa/en/N2384949" target="_blank" rel="noopener">وكالة الأنباء السعودية</a></p>';
+    return `<div class="top"><a class="iconbtn" href="#city/makkah" aria-label="${t('back')}">${ICONS.back}</a><h2>${title.heading}</h2></div><p class="meta">${title.intro}</p><div class="gate-list">${cards}</div>${extra}<p class="warn">${warning}</p>${sources}`;
   },
   map() {
     const tile = (city, sub) => '<a class="dest ' + city + '" href="#mapcity/' + city + '"><div class="dest-in"><span class="dest-ar" lang="ar">' + STR[city].ar + '</span><span class="dest-fr">' + STR[city].fr + '</span><small>' + esc(t(sub)) + '</small><em>' + num((S.bank[city]?.places || []).length) + ' ' + t('places') + '</em></div></a>';
@@ -200,9 +235,9 @@ function locate() {
 function render() {
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
-  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
+  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
   $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
-  const tab = { home: 'home', city: 'home', list: 'home', place: 'home', mapcity: 'map' }[route] || route;
+  const tab = { home: 'home', city: 'home', list: 'home', place: 'home', gates: 'home', mapcity: 'map' }[route] || route;
   document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', guide: 'book', plan: 'plan' }[n.dataset.tab]]; });
   $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
   const off = $('#off'); off.hidden = navigator.onLine; off.textContent = t('offline');
