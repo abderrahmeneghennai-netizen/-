@@ -35,7 +35,7 @@ const MOCK = { at: '2026-12-20', places: [
     await p.goto('http://localhost:8099/#list/madinah/hotels');
     await p.waitForSelector('.place-result .maplink');
     const href = await p.locator('.place-result .maplink').first().getAttribute('href');
-    assert.match(href, /^https:\/\/www\\.google\\.com\/maps\/search\\/\\?api=1&query=/);
+    assert.match(href, /^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=/);
     assert.equal(await p.locator('.place-result .maplink').count(), 2);
     await p.goto('http://localhost:8099/#list/madinah/toilets');
     await p.waitForSelector('.place-result .maplink');
