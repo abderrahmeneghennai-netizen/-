@@ -199,7 +199,7 @@ const V = {
   prayer() {
     const lang = S.lang, ar = lang === 'ar', fr = lang === 'fr';
     const txt = (a,f,e) => ar ? a : fr ? f : e;
-    if (!S.pos) return `<section class="tool-hero"><span class="tool-kicker">${txt('خدمات حسب الموقع','SERVICES LOCALISÉS','LOCATION SERVICES')}</span><h2>${txt('القبلة وأوقات الصلاة','Qibla et horaires de prière','Qibla & prayer times')}</h2><p>${txt('اسمح للتطبيق باستخدام موقعك حتى يحدد اتجاه القبلة ويعرض مواقيت الصلاة لمدينتك.','Autorisez la localisation pour calculer la Qibla et afficher les horaires de votre ville.','Allow location access to calculate Qibla and show prayer times for your area.')}</p><button class="btn gold wide" data-act="locate">${S.locating ? txt('جارٍ تحديد موقعي…','Localisation…','Locating…') : txt('تحديد موقعي','Utiliser ma position','Use my location')}</button>${S.posMsg ? `<p class="warn">${esc(S.posMsg)}</p>` : ''}<p class="meta">${txt('تأكد من تشغيل الموقع ومنح التطبيق إذن الوصول إليه.','Activez la localisation et autorisez l’application à y accéder.','Turn on location and allow the app to access it.')}</p></section>`;
+    if (!S.pos) return `<section class="tool-hero"><span class="tool-kicker">${txt('خدمات حسب الموقع','SERVICES LOCALISÉS','LOCATION SERVICES')}</span><h2>${txt('اتجاه القبلة','Direction de la Qibla','Qibla direction')}</h2><p>${txt('اسمح للتطبيق باستخدام موقعك حتى يحدد اتجاه القبلة بدقة.','Autorisez la localisation pour calculer la direction de la Qibla.','Allow location access to calculate the Qibla direction.')}</p><button class="btn gold wide" data-act="locate">${S.locating ? txt('جارٍ تحديد موقعي…','Localisation…','Locating…') : txt('تحديد موقعي','Utiliser ma position','Use my location')}</button>${S.posMsg ? `<p class="warn">${esc(S.posMsg)}</p>` : ''}<p class="meta">${txt('تأكد من تشغيل الموقع ومنح التطبيق إذن الوصول إليه.','Activez la localisation et autorisez l’application à y accéder.','Turn on location and allow the app to access it.')}</p></section>`;
     const bearing = qiblaBearing(S.pos), names = ar ? [['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']] : fr ? [['Fajr','Fajr'],['Sunrise','Lever du soleil'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']] : [['Fajr','Fajr'],['Sunrise','Sunrise'],['Dhuhr','Dhuhr'],['Asr','Asr'],['Maghrib','Maghrib'],['Isha','Isha']];
     const clean = (v) => String(v || '--:--').split(' ')[0];
     let next = null, now = new Date();
@@ -217,7 +217,7 @@ const V = {
       <p class="compass-status" data-heading>${S.compassHeading == null ? txt('الزاوية محسوبة من الشمال الجغرافي','Angle mesuré depuis le nord géographique','Bearing from geographic north') : Math.round(S.compassHeading)+'°'}</p>
       <button class="btn compass-btn" data-act="compass">${txt('تشغيل البوصلة','Activer la boussole','Enable compass')}</button>
       <p class="meta">${txt('ضع الهاتف بشكل أفقي وابتعد عن الأجسام المعدنية لتحسين الدقة.','Tenez le téléphone à plat et éloignez-le des objets métalliques.','Hold the phone flat and keep it away from metal objects.')}</p></section>
-      <button class="btn wide" data-act="locate">${txt('تحديث موقعي والمواقيت','Actualiser ma position et les horaires','Refresh location and times')}</button>`;
+      <button class="btn wide" data-act="locate">${txt('تحديث موقعي','Actualiser ma position','Refresh my location')}</button>`;
   },
   duas() {
     const ar = S.lang === 'ar', fr = S.lang === 'fr';
