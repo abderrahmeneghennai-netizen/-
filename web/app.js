@@ -129,8 +129,8 @@ async function startCompass() {
 
 const V = {
   home() {
-    const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><span class="dest-fr">${STR[c].fr}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
-    const feature = (href, icon, ar, fr, desc) => `<a class="feature-card" href="#${href}"><span class="feature-icon">${icon}</span><span><b>${ar}</b><small>${fr}</small><em>${desc}</em></span><i>›</i></a>`;
+    const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
+    const feature = (href, icon, ar, fr, desc) => `<a class="feature-card" href="#${href}"><span class="feature-icon">${icon}</span><span><b>${ar}</b><em>${desc}</em></span><i>›</i></a>`;
     return `<section class="hero hero-modern"><div class="hero-glow"></div><div class="hero-brand"><img src="logo.svg" alt="" width="58" height="58"><span class="live-pill"><i></i> ${S.lang === 'ar' ? 'دليلك في الحرمين' : S.lang === 'fr' ? 'Votre guide des lieux saints' : 'Your Haramain companion'}</span></div><h1>${t('app')}</h1><p>${S.lang === 'ar' ? 'رحلتك في مكة والمدينة… أقرب وأسهل' : S.lang === 'fr' ? 'Votre séjour à La Mecque et Médine, en toute simplicité' : 'Explore Makkah and Madinah with ease'}</p></section>
     <div class="dests dest-modern">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
     <section class="feature-section"><div class="section-heading"><div><small>${S.lang === 'ar' ? 'خدمات ذكية' : S.lang === 'fr' ? 'SERVICES ESSENTIELS' : 'ESSENTIAL TOOLS'}</small><h2>${S.lang === 'ar' ? 'كل ما تحتاجه في مكان واحد' : S.lang === 'fr' ? 'Tout ce dont vous avez besoin' : 'Everything you need'}</h2></div></div>
@@ -145,7 +145,7 @@ const V = {
   },
   city(c) {
     const items = CATS.map((k) => ({ k, n: catCount(c, k) }));
-    return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${STR[c].ar} — ${STR[c].fr}</h2></div>
+    return `<div class="top"><a class="iconbtn" href="#home" aria-label="${t('back')}">${ICONS.back}</a><h2>${STR[c].ar}</h2></div>
     <form class="searchbar" data-search="${c}">${ICONS.search}<input type="search" name="q" placeholder="${t('search')}" autocomplete="off"></form>
     <div class="grid">${items.map(({ k, n }) => `<a class="cat${n ? '' : ' dim'}" href="#list/${c}/${k}">${ICONS[k]}<b>${t(k)}</b><small>${num(n)}</small></a>`).join('')}</div>
     ${S.bank[c]?.missing ? `<p class="warn">${t('empty')}</p>` : ''}`;
