@@ -224,7 +224,7 @@ const ACT = {
   'plan-edit'(id) { openEditor(S.plan.find((x) => x.id === id)); },
   'plan-del'(id) { S.plan = S.plan.filter((x) => x.id !== id); store.set('plan', S.plan); render(); },
   'plan-share'() { share([t('plan'), ...S.plan.map((i) => `${i.date || ''} ${i.time || ''} ${nm(place(i.place) || {})}${i.note ? ' : ' + i.note : ''}`.trim())].join('\n')); },
-  reset() { S.steps = []; store.set('steps', []); render(); },
+  reset() { S.steps = []; store.set('steps', []); render(); scrollTo(0, 0); },
   async onlinemap() {
     const box = $('#olmap'), msg = $('#olmsg'); msg.hidden = false; msg.textContent = t('onlineMapNote');
     if (!navigator.onLine) { msg.textContent = t('mapFail') + ' ' + t('onlineMapNote'); return; }
