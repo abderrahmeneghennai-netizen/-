@@ -107,35 +107,20 @@ const V = {
   },
   place(id) {
     const p = place(id); if (!p) return `<p class="empty">${t('empty')}</p>`;
-    const d = distOf(p), fav = S.favs.includes(p.id), rv = S.reviews[p.id] || [], gps = p.lat != null ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : '';
+    const fav = S.favs.includes(p.id), rv = S.reviews[p.id] || [];
     const src = p.source ? ext(p.source.url, esc(p.source.name), 'link') + ` (${t('consulted')} ${esc(p.consulted || CONSULTED)})` : 'OpenStreetMap (ODbL)';
-    const map = p.lat != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.lat},${p.lon}`)}` : '';
+    const map = p.lat != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.lat},${p.lon}`)}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${nm(p)} ${p.city || (p.cat === 'landmarks' ? 'Saudi Arabia' : 'Makkah or Madinah')}`)}`;
     return `<div class="top"><a class="iconbtn" href="javascript:history.back()" aria-label="${t('back')}">${ICONS.back}</a><h2>${esc(nm(p))}</h2>
       <button class="iconbtn${fav ? ' on' : ''}" data-act="fav" data-id="${esc(p.id)}" aria-pressed="${fav}" aria-label="${t('favorite')}">${ICONS.heart}</button></div>
     ${gallery(p)}
-    <h3 lang="ar" dir="rtl" class="ar-name">${esc(p.name?.ar || '')}</h3>${p.name?.fr || p.name?.en ? `<p class="meta">${esc([p.name.fr, p.name.en].filter(Boolean).join(' · '))}</p>` : ''}
-    <span class="badge${p.verified ? ' ok' : ''}">${p.verified ? t('verified') : t('notVerified').split('.')[0]}</span>
     ${pdesc(p) ? `<p>${esc(pdesc(p))}</p>` : ''}
-    <dl class="facts">
-      ${gps ? `<dt>${t('coords')}</dt><dd><code>${gps}</code> <button class="chip" data-act="copy" data-v="${gps}">${t('copy')}</button></dd>` : `<dt>${t('coords')}</dt><dd>${t('noCoord')}</dd>`}
-      ${d != null ? `<dt>${ICONS.pin}</dt><dd>${fmtDist(d)} ${S.pos ? t('fromYou') : t('fromMosque')} (${t('straight')})</dd>` : ''}
-      ${p.approx ? `<dt></dt><dd>${t('approx')}</dd>` : ''}
-      ${p.within ? `<dt></dt><dd>${t('inside')}</dd>` : ''}
-      ${p.addr ? `<dt>${t('address')}</dt><dd>${esc(p.addr)}</dd>` : ''}${p.sector ? `<dt>${t('sector')}</dt><dd>${esc(p.sector)}</dd>` : ''}
-      ${p.hours ? `<dt>${t('hours')}</dt><dd>${esc(p.hours)}</dd>` : ''}${p.stars ? `<dt>${t('stars')}</dt><dd>${'★'.repeat(p.stars)}</dd>` : ''}
-      ${p.phone ? `<dt>${t('call')}</dt><dd><a class="link" href="tel:${esc(p.phone.replace(/[^+\d]/g, ''))}">${esc(p.phone)}</a></dd>` : ''}
-      <dt>${t('source')}</dt><dd>${src}</dd></dl>
-    ${!p.verified ? `<p class="warn">${t('notVerified')}</p>` : ''}
-    <div class="actions"><button class="btn gold" data-act="plan-add" data-id="${esc(p.id)}">${ICONS.plan} ${t('addPlan')}</button>
-      <button class="btn" data-act="share-place" data-id="${esc(p.id)}">${ICONS.share} ${t('share')}</button>
-      ${map ? ext(map, `${ICONS.route} ${t('route')}`) : ''}${p.web ? ext(p.web, t('website')) : ''}</div>
-    ${map ? `<p class="meta">${t('routeNote')}</p>` : ''}
-    <h2>${t('reviews')}</h2><p class="meta">${t('reviewNote')}</p>
-    ${rv.length ? `<p>${stars(avgReview(p.id))} ${avgReview(p.id).toFixed(1)} · ${num(rv.length)} ${t('reviewsOf')} ${t('thisDevice')}</p>` : `<p class="empty">${t('noReviews')}</p>`}
-    ${rv.map((r) => `<article class="card"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))} · ${t('thisDevice')}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}
-    <form class="card" data-review="${esc(p.id)}"><h3>${t('yourReview')}</h3>
-      <div class="rate" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="stars" value="${n}"${n === 5 ? ' checked' : ''}><span>★</span></label>`).join('')}</div>
-      <label>${t('comment')}<textarea name="text" maxlength="500" rows="3"></textarea></label><button class="btn gold">${t('publish')}</button></form>`;
+    <div class="actions"><a class="btn gold" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${t('route')}</a></div>
+    <h3>${t('reviews')}</h3>
+    ${rv.length ? `<p class="meta">${stars(avgReview(p.id))} ${avgReview(p.id).toFixed(1)} · ${num(rv.length)} ${t('reviewsOf')} ${t('thisDevice')}</p>` : ''}
+    <form class="card" data-review="${esc(p.id)}"><div class="rate" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="stars" value="${n}"${n === 5 ? ' checked' : ''}><span>★</span></label>`).join('')}</div>
+      <textarea name="text" maxlength="250" rows="2" aria-label="${t('comment')}" placeholder="${t('comment')}"></textarea><button class="btn gold">${t('publish')}</button></form>
+    ${rv.map((r) => `<article class="card"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}
+    <p class="meta">${t('source')} : ${src}</p>`;
   },
   map() {
     const tile = (city, sub) => '<a class="dest ' + city + '" href="#mapcity/' + city + '"><div class="dest-in"><span class="dest-ar" lang="ar">' + STR[city].ar + '</span><span class="dest-fr">' + STR[city].fr + '</span><small>' + esc(t(sub)) + '</small><em>' + num((S.bank[city]?.places || []).length) + ' ' + t('places') + '</em></div></a>';
