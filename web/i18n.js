@@ -23,6 +23,7 @@ export const STR = {
   geoError: K('تعذر تحديد الموقع. تحقق من إذن GPS.', 'Position indisponible. Vérifiez l’autorisation GPS.', 'Location unavailable. Check GPS permission.'),
   coords: K('الإحداثيات', 'Coordonnées GPS', 'GPS coordinates'), copy: K('نسخ', 'Copier', 'Copy'), copied: K('تم النسخ', 'Copié', 'Copied'),
   address: K('العنوان', 'Adresse', 'Address'), hours: K('أوقات العمل', 'Horaires', 'Hours'), call: K('اتصال', 'Appeler', 'Call'), website: K('الموقع', 'Site web', 'Website'),
+  openGoogle: K('افتح في خرائط Google', 'Ouvrir dans Google Maps', 'Open in Google Maps'),
   route: K('المسار', 'Itinéraire', 'Directions'), routeNote: K('يفتح المسار في تطبيق الخرائط ويحتاج إلى الإنترنت.', 'L’itinéraire s’ouvre dans une application de cartes et demande Internet.', 'Directions open in a maps app and need Internet.'),
   share: K('مشاركة', 'Partager', 'Share'), addPlan: K('أضف إلى البرنامج', 'Ajouter au programme', 'Add to plan'), favorite: K('مفضلة', 'Favori', 'Favorite'),
   noCoord: K('الموقع الدقيق غير موثق، لذلك لا تظهر علامة.', 'Position exacte non vérifiée : aucun repère.', 'Exact position not verified: no marker.'),
