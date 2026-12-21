@@ -103,7 +103,7 @@ const V = {
     const p = place(id); if (!p) return `<p class="empty">${t('empty')}</p>`;
     const d = distOf(p), fav = S.favs.includes(p.id), rv = S.reviews[p.id] || [], gps = p.lat != null ? `${p.lat.toFixed(6)}, ${p.lon.toFixed(6)}` : '';
     const src = p.source ? ext(p.source.url, esc(p.source.name), 'link') + ` (${t('consulted')} ${esc(p.consulted || CONSULTED)})` : 'OpenStreetMap (ODbL)';
-    const map = p.lat != null ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}` : '';
+    const map = p.lat != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.lat},${p.lon}`)}` : '';
     return `<div class="top"><a class="iconbtn" href="javascript:history.back()" aria-label="${t('back')}">${ICONS.back}</a><h2>${esc(nm(p))}</h2>
       <button class="iconbtn${fav ? ' on' : ''}" data-act="fav" data-id="${esc(p.id)}" aria-pressed="${fav}" aria-label="${t('favorite')}">${ICONS.heart}</button></div>
     ${gallery(p)}
@@ -132,13 +132,20 @@ const V = {
       <label>${t('comment')}<textarea name="text" maxlength="500" rows="3"></textarea></label><button class="btn gold">${t('publish')}</button></form>`;
   },
   map() {
-    return `<h2>${t('mapTitle')}</h2><p class="warn">${t('mapNote')}</p>
-    <div class="chips">${CITIES.map((c) => `<button class="chip${S.mapCity === c ? ' on' : ''}" data-act="mapcity" data-id="${c}">${STR[c][S.lang]}</button>`).join('')}
-      <select data-f="mapcat" aria-label="${t('filters')}"><option value="all">${t('all')}</option>${CATS.map((k) => `<option value="${k}"${S.mapCat === k ? ' selected' : ''}>${t(k)}</option>`).join('')}</select>
-      <button class="chip" data-act="locate">${ICONS.locate} ${S.pos ? '✓ ' : ''}${t('myPos')}</button>
-      <button class="chip" data-act="zoom" data-d="-1">${t('zoomOut')}</button><button class="chip" data-act="zoom" data-d="1">${t('zoomIn')}</button></div>
-    <button class="btn wide" data-act="onlinemap">${t('onlineMap')}</button><div id="olmap" hidden></div><p class="meta" id="olmsg" hidden></p>
-    <canvas id="plan" width="640" height="640" aria-label="${t('mapTitle')}"></canvas>`;
+    const tile = (city, sub) => '<a class="dest ' + city + '" href="#mapcity/' + city + '"><div class="dest-in"><span class="dest-ar" lang="ar">' + STR[city].ar + '</span><span class="dest-fr">' + STR[city].fr + '</span><small>' + esc(t(sub)) + '</small><em>' + num((S.bank[city]?.places || []).length) + ' ' + t('places') + '</em></div></a>';
+    const intro = S.lang === 'ar' ? 'اختر المدينة لعرض الأماكن وفتحها مباشرة في خرائط Google.' : S.lang === 'fr' ? 'Choisissez une ville, puis un lieu pour l’ouvrir directement dans Google Maps.' : 'Choose a city, then a place to open it directly in Google Maps.';
+    return '<h2>' + t('mapTitle') + '</h2><p class="meta">' + intro + '</p><div class="dests">' + tile('makkah', 'makkahSub') + tile('madinah', 'madinahSub') + '</div>';
+  },
+  mapcity(c) {
+    if (!CITIES.includes(c)) return '<p class="empty">' + t('empty') + '</p>';
+    const places = S.bank[c]?.places || [];
+    const openLabel = S.lang === 'ar' ? 'افتح في خرائط Google' : S.lang === 'fr' ? 'Ouvrir dans Google Maps' : 'Open in Google Maps';
+    const cards = places.map((p) => {
+      const query = p.lat != null && p.lon != null ? p.lat + ',' + p.lon : nm(p) + ' ' + (c === 'makkah' ? 'Makkah' : 'Madinah');
+      const url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
+      return '<a class="pcard" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" aria-label="' + esc(openLabel + ': ' + nm(p)) + '">' + thumb(p) + '<div class="pbody"><h3>' + esc(nm(p)) + '</h3><p class="meta">' + esc(pdesc(p) || t(p.cat)) + '</p><span class="chip">' + ICONS.route + ' ' + openLabel + '</span></div></a>';
+    }).join('');
+    return '<div class="top"><a class="iconbtn" href="#map" aria-label="' + t('back') + '">' + ICONS.back + '</a><h2>' + STR[c].ar + ' — ' + STR[c].fr + '</h2></div><div class="plist">' + (cards || '<p class="empty">' + t('empty') + '</p>') + '</div>';
   },
   favs() {
     const fs = S.favs.map(place).filter(Boolean);
@@ -202,9 +209,9 @@ function locate() {
 function render() {
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
-  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
+  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
   $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
-  const tab = { home: 'home', city: 'home', list: 'home', place: 'home' }[route] || route;
+  const tab = { home: 'home', city: 'home', list: 'home', place: 'home', mapcity: 'map' }[route] || route;
   document.querySelectorAll('nav button').forEach((n) => { n.classList.toggle('on', n.dataset.tab === tab); n.querySelector('span').textContent = t(n.dataset.tab); n.querySelector('i').innerHTML = ICONS[{ home: 'home', map: 'map', favs: 'heart', guide: 'book', plan: 'plan' }[n.dataset.tab]]; });
   $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
   const off = $('#off'); off.hidden = navigator.onLine; off.textContent = t('offline');
@@ -219,7 +226,7 @@ const ACT = {
   locate, more() { S.f.n += 40; render(); },
   fav(id) { S.favs = S.favs.includes(id) ? S.favs.filter((x) => x !== id) : [...S.favs, id]; store.set('favs', S.favs); render(); },
   copy(_, el) { navigator.clipboard?.writeText(el.dataset.v).then(() => toast(t('copied')), () => {}); },
-  'share-place'(id) { const p = place(id); share([nm(p), p.lat != null ? `${p.lat}, ${p.lon}` : '', p.lat != null ? `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=18/${p.lat}/${p.lon}` : ''].filter(Boolean).join('\n')); },
+  'share-place'(id) { const p = place(id); share([nm(p), p.lat != null ? `${p.lat}, ${p.lon}` : '', p.lat != null ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.lat},${p.lon}`)}` : ''].filter(Boolean).join('\n')); },
   'plan-add'(id) { openEditor({ id: null, place: id }); },
   'plan-edit'(id) { openEditor(S.plan.find((x) => x.id === id)); },
   'plan-del'(id) { S.plan = S.plan.filter((x) => x.id !== id); store.set('plan', S.plan); render(); },
