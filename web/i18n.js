@@ -24,7 +24,7 @@ export const STR = {
   coords: K('الإحداثيات', 'Coordonnées GPS', 'GPS coordinates'), copy: K('نسخ', 'Copier', 'Copy'), copied: K('تم النسخ', 'Copié', 'Copied'),
   address: K('العنوان', 'Adresse', 'Address'), hours: K('أوقات العمل', 'Horaires', 'Hours'), call: K('اتصال', 'Appeler', 'Call'), website: K('الموقع', 'Site web', 'Website'),
   openGoogle: K('افتح في خرائط Google', 'Ouvrir dans Google Maps', 'Open in Google Maps'),
-  route: K('المسار', 'Itinéraire', 'Directions'), routeNote: K('يفتح المسار في تطبيق الخرائط ويحتاج إلى الإنترنت.', 'L’itinéraire s’ouvre dans une application de cartes et demande Internet.', 'Directions open in a maps app and need Internet.'),
+  route: K('الذهاب للموقع', 'Aller au lieu', 'Go to location'), routeNote: K('يفتح المسار في تطبيق الخرائط ويحتاج إلى الإنترنت.', 'L’itinéraire s’ouvre dans une application de cartes et demande Internet.', 'Directions open in a maps app and need Internet.'),
   share: K('مشاركة', 'Partager', 'Share'), addPlan: K('أضف إلى البرنامج', 'Ajouter au programme', 'Add to plan'), favorite: K('مفضلة', 'Favori', 'Favorite'),
   noCoord: K('الموقع الدقيق غير موثق، لذلك لا تظهر علامة.', 'Position exacte non vérifiée : aucun repère.', 'Exact position not verified: no marker.'),
   inside: K('داخل المسجد؛ الإحداثيات للمسجد.', 'À l’intérieur de la mosquée ; coordonnées de la mosquée.', 'Inside the mosque; coordinates are the mosque’s.'),
