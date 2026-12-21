@@ -361,6 +361,8 @@ const DRAWER_GROUPS = [
   ]},
   { title: 'مكة المكرمة', items: [
     ['city/makkah','جميع أماكن مكة','landmarks'],
+    ['list/makkah/landmarks','المعالم والأماكن المهمة','landmarks'],
+    ['list/makkah/info','معلومات وخدمات عامة','info'],
     ['list/makkah/mosques','المساجد','mosques'],
     ['list/makkah/hotels','الفنادق','hotels'],
     ['list/makkah/restaurants','المطاعم','restaurants'],
@@ -373,6 +375,8 @@ const DRAWER_GROUPS = [
   ]},
   { title: 'المدينة المنورة', items: [
     ['city/madinah','جميع أماكن المدينة','landmarks'],
+    ['list/madinah/landmarks','المعالم والأماكن المهمة','landmarks'],
+    ['list/madinah/info','معلومات وخدمات عامة','info'],
     ['list/madinah/mosques','المساجد','mosques'],
     ['list/madinah/hotels','الفنادق','hotels'],
     ['list/madinah/restaurants','المطاعم','restaurants'],
