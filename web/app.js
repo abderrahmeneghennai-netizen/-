@@ -114,13 +114,13 @@ const V = {
       <button class="iconbtn${fav ? ' on' : ''}" data-act="fav" data-id="${esc(p.id)}" aria-pressed="${fav}" aria-label="${t('favorite')}">${ICONS.heart}</button></div>
     ${gallery(p)}
     ${pdesc(p) ? `<p>${esc(pdesc(p))}</p>` : ''}
-    <div class="actions"><a class="btn gold" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${t('route')}</a></div>
-    <h3>${t('reviews')}</h3>
+    <div class="actions place-map-action"><a class="btn gold" href="${esc(map)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${t('route')}</a></div>
+    <section class="review-section"><h3>${t('reviews')}</h3>
     ${rv.length ? `<p class="meta">${stars(avgReview(p.id))} ${avgReview(p.id).toFixed(1)} · ${num(rv.length)} ${t('reviewsOf')} ${t('thisDevice')}</p>` : ''}
-    <form class="card" data-review="${esc(p.id)}"><div class="rate" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="stars" value="${n}"${n === 5 ? ' checked' : ''}><span>★</span></label>`).join('')}</div>
-      <textarea name="text" maxlength="250" rows="2" aria-label="${t('comment')}" placeholder="${t('comment')}"></textarea><button class="btn gold">${t('publish')}</button></form>
-    ${rv.map((r) => `<article class="card"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}
-    <p class="meta">${t('source')} : ${src}</p>`;
+    <form class="review-box" data-review="${esc(p.id)}"><div class="rate" role="radiogroup">${[1, 2, 3, 4, 5].map((n) => `<label><input type="radio" name="stars" value="${n}"${n === 5 ? ' checked' : ''}><span>★</span></label>`).join('')}</div>
+      <textarea name="text" maxlength="250" rows="1" aria-label="${t('comment')}" placeholder="${t('comment')}"></textarea><button class="btn gold">${t('publish')}</button></form>
+    ${rv.map((r) => `<article class="review-item"><p>${stars(r.stars)} <small>${esc(r.at.slice(0, 10))}</small></p>${r.text ? `<p>${esc(r.text)}</p>` : ''}</article>`).join('')}</section>
+    <p class="meta source-last">${t('source')} : ${src}</p>`;
   },
   map() {
     const tile = (city, sub) => '<a class="dest ' + city + '" href="#mapcity/' + city + '"><div class="dest-in"><span class="dest-ar" lang="ar">' + STR[city].ar + '</span><span class="dest-fr">' + STR[city].fr + '</span><small>' + esc(t(sub)) + '</small><em>' + num((S.bank[city]?.places || []).length) + ' ' + t('places') + '</em></div></a>';
