@@ -343,7 +343,7 @@ const actions = {
   'plan-del'(id) { S.plan = S.plan.filter((x) => x.id !== id); store.set('plan', S.plan); render(); },
   'plan-share'() { share([t('plan'), ...S.plan.map((i) => `${i.date || ''} ${i.time || ''} ${place(i.place).text[S.lang].name}${i.note ? ' : ' + i.note : ''}`.trim())].join('\n')); },
   pack() { downloadPack(); },
-  reset() { S.steps = []; store.set('steps', []); render(); }
+  reset() { S.steps = []; store.set('steps', []); render(); scrollTo(0, 0); }
 };
 
 document.addEventListener('click', (e) => {
