@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 B=build; rm -rf $B; mkdir -p $B/gen $B/classes $B/assets
 cp -r web $B/assets/web
-# Use the exact supplied Arabic brand artwork for every Android launcher size.
+# Use the exact supplied Arabic brand artwork for every Android launcher size. (approved artwork)
 for spec in "mipmap-mdpi 48" "mipmap-hdpi 72" "mipmap-xhdpi 96" "mipmap-xxhdpi 144" "mipmap-xxxhdpi 192"; do
   set -- $spec
   mkdir -p "android/res/$1"
