@@ -286,8 +286,7 @@ const V = {
     const cards = gates.map(g => {
       const query = g.name[S.lang] + ' المسجد الحرام مكة';
       const url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
-      const background = `linear-gradient(90deg,rgba(4,24,25,.88),rgba(4,24,25,.55)),url('${g.image}')`;
-      return `<article class="gate-card" style="background-image:${background}"><div class="gate-head"><span class="gate-number">${num(g.no)}</span><div><h3>${g.name[S.lang]}</h3><small>${title.main}</small></div></div><p>${g.desc[S.lang]}</p><a class="btn gold wide" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${title.go}</a></article>`;
+      return `<article class="gate-card"><div class="gate-head"><img class="gate-thumb" src="${esc(g.image)}" alt="" loading="lazy"><span class="gate-number">${num(g.no)}</span><div><h3>${g.name[S.lang]}</h3><small>${title.main}</small></div></div><p>${g.desc[S.lang]}</p><a class="btn gold wide" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${title.go}</a></article>`;
     }).join('');
     const extra = S.lang === 'ar'
       ? '<section class="gate-note"><h3>منافذ ومسارات مهمة أخرى</h3><p><b>باب السلام:</b> يذكره دليل الوزارة ضمن المداخل المؤدية إلى صحن المطاف.</p><p><b>جسور الشبيكة وأجياد والأرقم:</b> مسارات للوصول إلى المطاف من الطابق الأول.</p><p><b>باب الصفا وباب النبي وباب المروة وجسر المروة:</b> منافذ للخروج من منطقة المسعى وفق توجيهات الهيئة.</p></section>'
