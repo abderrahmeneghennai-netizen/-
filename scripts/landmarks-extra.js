@@ -48,7 +48,10 @@ export const EXTRA = [
 
 // Photos de couverture des villes (cartes Accueil / Carte). Vide = le script propose des candidats
 // (dossier cover-candidates + planche dans le rapport) ; on y épingle ensuite les fichiers choisis.
-export const COVERS = { makkah: [], madinah: [] };
+export const COVERS = {
+  makkah: ['File:صحن الطواف خلال إحدى الصلوات في المسجد الحرام.jpg'],
+  madinah: ['File:المسجد النبوي الشريف.jpg', 'File:Medium shot of the Green Dome at The Prophet\'s Mosque (Al Masjid-e-Nabawi).jpg']
+};
 export const COVER_SEARCH = {
   makkah: { cats: ['Masjid al-Haram', 'Kaaba', 'Mecca'], queries: ['Masjid al-Haram Kaaba aerial view', 'Kaaba Mecca panorama day', 'Great Mosque of Mecca daytime'] },
   madinah: { cats: ['Al-Masjid an-Nabawi', 'Green Dome', 'Medina'], queries: ['Prophet\'s Mosque Medina day', 'Masjid an-Nabawi umbrellas courtyard', 'Green Dome Medina daytime'] }

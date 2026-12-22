@@ -272,3 +272,4 @@ nav{background:#0a4631}
 .qibla-panel.aligned .compass-status{color:#a9ffd3;font-size:1rem;font-weight:800}
 @keyframes qpulse{50%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.qibla-panel.aligned .compass-ring{animation:none}}
+.cover-credit{font-style:normal;font-size:.62rem;color:rgba(255,255,255,.75);margin-top:4px;text-shadow:0 1px 4px rgba(0,0,0,.7)}

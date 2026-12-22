@@ -30,6 +30,7 @@ const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).t
 const num = (n) => S.lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
 const toast = (m) => { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { e.hidden = true; }, 2200); };
 
+const coverCredit = (c) => { const v = S.bank[c]?.cover; return v ? `<i class="cover-credit">${t('by')} ${esc((v.artist || '').slice(0, 40))} · ${esc(v.license || '')}</i>` : ''; };
 function applyCovers() {
   for (const c of CITIES) { const v = S.bank[c]?.cover?.path; if (v) document.documentElement.style.setProperty('--cover-' + c, `url('${v}')`); }
 }
@@ -171,7 +172,7 @@ function homePrayerCard() {
 
 const V = {
   home() {
-    const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em></div></a>`;
+    const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em>${coverCredit(c)}</div></a>`;
     return `<section class="hero hero-modern"><div class="hero-glow"></div><div class="hero-brand"><img src="logo.svg" alt="" width="58" height="58"><span class="live-pill"><i></i> ${S.lang === 'ar' ? 'دليلك في الحرمين' : S.lang === 'fr' ? 'Votre guide des lieux saints' : 'Your Haramain companion'}</span></div><h1>${t('app')}</h1><p>${S.lang === 'ar' ? 'رحلتك في مكة والمدينة… أقرب وأسهل' : S.lang === 'fr' ? 'Votre séjour à La Mecque et Médine, en toute simplicité' : 'Explore Makkah and Madinah with ease'}</p></section>
     ${homePrayerCard()}
     ${S.pos ? (detectedCity()
@@ -297,7 +298,7 @@ const V = {
     return `<div class="top"><a class="iconbtn" href="#city/makkah" aria-label="${t('back')}">${ICONS.back}</a><h2>${title.heading}</h2></div><p class="meta">${title.intro}</p><div class="gate-list">${cards}</div>${extra}<p class="warn">${warning}</p>${sources}`;
   },
   map() {
-    const tile = (city, sub) => '<a class="dest ' + city + '" href="#mapcity/' + city + '"><div class="dest-in"><span class="dest-ar" lang="ar">' + STR[city].ar + '</span><span class="dest-fr">' + STR[city].fr + '</span><small>' + esc(t(sub)) + '</small><em>' + num((S.bank[city]?.places || []).length) + ' ' + t('places') + '</em></div></a>';
+    const tile = (city, sub) => '<a class="dest ' + city + '" href="#mapcity/' + city + '"><div class="dest-in"><span class="dest-ar" lang="ar">' + STR[city].ar + '</span><span class="dest-fr">' + STR[city].fr + '</span><small>' + esc(t(sub)) + '</small><em>' + num((S.bank[city]?.places || []).length) + ' ' + t('places') + '</em>' + coverCredit(city) + '</div></a>';
     const intro = S.lang === 'ar' ? 'اختر المدينة لعرض الأماكن وفتحها مباشرة في خرائط Google.' : S.lang === 'fr' ? 'Choisissez une ville, puis un lieu pour l’ouvrir directement dans Google Maps.' : 'Choose a city, then a place to open it directly in Google Maps.';
     return '<h2>' + t('mapTitle') + '</h2><p class="meta">' + intro + '</p><div class="dests">' + tile('makkah', 'makkahSub') + tile('madinah', 'madinahSub') + '</div>';
   },
