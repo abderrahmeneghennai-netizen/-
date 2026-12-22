@@ -426,6 +426,9 @@ function locate() {
 
 
 const DRAWER_GROUPS = [
+  { title: 'التطبيق', items: [
+    ['home','الرئيسية','home']
+  ]},
   { title: 'الخدمات الأساسية', items: [
     ['prayer','القبلة','prayer'],
     ['map','الخريطة والأماكن','map'],
