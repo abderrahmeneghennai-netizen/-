@@ -468,9 +468,6 @@ const DRAWER_GROUPS = [
     ['favs','الأماكن المفضلة','heart'],
     ['plan','خطتي وجدولي','plan']
   ]},
-  { title: 'التطبيق', items: [
-    ['home','الرئيسية','home']
-  ]}
 ];
 function drawDrawer() {
   const host = $('#drawer-links');
