@@ -273,3 +273,48 @@ nav{background:#0a4631}
 @keyframes qpulse{50%{transform:scale(1.03)}}
 @media (prefers-reduced-motion:reduce){.qibla-panel.aligned .compass-ring{animation:none}}
 .cover-credit{font-style:normal;font-size:.62rem;color:rgba(255,255,255,.75);margin-top:4px;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+
+
+/* Palette fraîche vert naturel & turquoise — changement visuel uniquement */
+:root{
+  --bg:#F7FCF9;
+  --panel:#FFFFFF;
+  --ink:#183B32;
+  --muted:#60796F;
+  --line:#D8EDE3;
+  --gold:#E5B95C;
+  --accent:#168B62;
+  --green:#168B62;
+  --green-d:#075B46;
+  --shadow:0 10px 28px rgba(7,91,70,.10);
+}
+:root[data-theme=dark]{
+  --bg:#082A22;
+  --panel:#104536;
+  --ink:#F1FAF5;
+  --muted:#B9D8CB;
+  --line:#286A54;
+  --gold:#E5B95C;
+  --accent:#35C6AE;
+  --green:#20A77C;
+  --green-d:#075B46;
+  --shadow:0 10px 28px rgba(0,0,0,.28);
+}
+header{background:linear-gradient(120deg,#075B46,#168B62 72%,#35AFA0);border-color:#35AFA0}
+header select,header button,#menu-toggle{background:#137957;border-color:#35A98B}
+nav{background:linear-gradient(110deg,#075B46,#168B62);border-color:#35A98B}
+nav button{color:#D5F3E8}
+nav button.on{color:#FFE2A0}
+.hero{background:linear-gradient(135deg,#168B62,#075B46 72%,#35AFA0)!important}
+.hero-modern{background:radial-gradient(circle at 90% 5%,rgba(229,185,92,.22),transparent 36%),linear-gradient(135deg,#075B46,#168B62 68%,#0D766C);border-color:rgba(229,185,92,.35)}
+.hero-modern .live-pill{border-color:rgba(229,185,92,.45);color:#FFE9B8}
+.hero-modern .live-pill i{background:#35C6AE}
+.hero-modern h1{color:#FFE2A0}
+.dest{background:linear-gradient(135deg,#E5B95C,#35C6AE,#168B62)!important}
+.dest-modern .dest{background:linear-gradient(135deg,#E5B95C,#35C6AE,#168B62)!important}
+.feature-icon{background:rgba(53,198,174,.14);color:var(--accent)}
+.btn.gold{background:linear-gradient(135deg,#20A77C,#168B62);border-color:#168B62;color:#fff}
+.chip.on,.iconbtn.on,.num{background:#168B62;border-color:#168B62;color:#fff}
+.drawer-city>summary:before{background:rgba(53,198,174,.18);color:var(--accent)}
+.qibla-panel{background:linear-gradient(145deg,#075B46,#168B62);border-color:#35A98B}
+.next-prayer,.home-next{background:linear-gradient(110deg,#075B46,#168B62 72%,#159B83)}
