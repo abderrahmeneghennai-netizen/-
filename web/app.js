@@ -271,22 +271,23 @@ const V = {
   },
   gates() {
     const gates = [
-      { no: '1', name: { ar: 'باب الملك عبدالعزيز', fr: 'Porte du roi Abdelaziz', en: 'King Abdulaziz Gate' },
+      { no: '1', image: 'https://img.youm7.com/ArticleImgs/2020/7/29/146170-%D9%88%D8%B5%D9%88%D9%84-%D9%83%D8%B3%D9%88%D8%A9-%D8%A7%D9%84%D9%83%D8%B9%D8%A8%D8%A9-%D8%A7%D9%84%D9%85%D8%B4%D8%B1%D9%81%D8%A9--%282%29.jpg', name: { ar: 'باب الملك عبدالعزيز', fr: 'Porte du roi Abdelaziz', en: 'King Abdulaziz Gate' },
         desc: { ar: 'يتيح الوصول إلى صحن المطاف مباشرة وفق دليل وزارة الحج والعمرة.', fr: 'L’une des cinq portes principales. Le guide du ministère cite cette porte parmi les accès directs à la zone du Tawaf.', en: 'One of the five main gates. The Ministry guide lists it among the entrances giving direct access to the Tawaf area.' } },
-      { no: '79', name: { ar: 'باب الملك فهد', fr: 'Porte du roi Fahd', en: 'King Fahd Gate' },
+      { no: '79', image: 'https://image.idntimes.com/post/20260416/1000168609_11310fb3-be2d-4a09-91e7-7aaa0f6bac5a.jpg?tr=w-1200', name: { ar: 'باب الملك فهد', fr: 'Porte du roi Fahd', en: 'King Fahd Gate' },
         desc: { ar: 'يتيح الوصول مباشرة إلى صحن المطاف وفق دليل وزارة الحج والعمرة. اتبع اللوحات داخل المسجد.', fr: 'L’une des cinq portes principales et un accès direct à la zone du Tawaf selon le guide du ministère. Suivez les panneaux à l’intérieur.', en: 'One of the five main gates and a direct access to the Tawaf area according to the Ministry guide. Follow the signs inside.' } },
-      { no: '62', name: { ar: 'باب العمرة', fr: 'Porte de la Omra', en: 'Umrah Gate' },
+      { no: '62', image: 'https://pbs.twimg.com/media/FOYagD2WYAQ8wD5?format=jpg&name=large', name: { ar: 'باب العمرة', fr: 'Porte de la Omra', en: 'Umrah Gate' },
         desc: { ar: 'يُذكر ضمن المداخل التي يمكن الوصول منها إلى صحن المطاف. قد تتغير مسارات الدخول حسب تنظيم الحشود.', fr: 'L’une des cinq portes principales. Le guide de la Omra cite cette porte parmi les accès possibles à la zone du Tawaf. Les parcours peuvent changer selon l’affluence.', en: 'One of the five main gates. The Umrah guide lists it as an access to the Tawaf area. Routes may change with crowd management.' } },
-      { no: '100', name: { ar: 'باب الملك عبدالله', fr: 'Porte du roi Abdallah', en: 'King Abdullah Gate' },
+      { no: '100', image: 'https://www.spa.gov.sa/_next/image?q=75&url=https%3A%2F%2Fportalcdn.spa.gov.sa%2Fbackend%2Foriginal%2F202503%2FxEnf8EaM1DGuXPlW3VCXrWcrG6uOKWU4glxuWlqO.jpg&w=3840', name: { ar: 'باب الملك عبدالله', fr: 'Porte du roi Abdallah', en: 'King Abdullah Gate' },
         desc: { ar: 'يقع ضمن منطقة التوسعة السعودية الثالثة في الجهة الشمالية من المسجد بحسب خريطة الوصول في دليل الوزارة. اتبع اللوحات للوصول إلى الوجهة الداخلية المطلوبة.', fr: 'L’une des cinq portes principales, située dans le secteur nord de la troisième extension selon le plan d’accès du ministère. Suivez la signalisation intérieure.', en: 'One of the five main gates, in the northern area of the third Saudi expansion according to the Ministry access map. Follow the internal signs to your destination.' } },
-      { no: '45', name: { ar: 'باب الفتح', fr: 'Porte Al-Fath', en: 'Al-Fath Gate' },
+      { no: '45', image: 'https://lifeinsaudiarabia.net/wp-content/uploads/2020/03/5535-List-of-Gates-of-Masjid-al-Haram-in-Makkah-45.jpg', name: { ar: 'باب الفتح', fr: 'Porte Al-Fath', en: 'Al-Fath Gate' },
         desc: { ar: 'يسميه دليل وزارة الحج والعمرة ضمن الأبواب الرئيسية، لكنه لا يحدد وجهة داخلية ثابتة له؛ لذلك اتبع اللوحات وتعليمات رجال التنظيم عند الوصول.', fr: 'L’une des cinq portes principales reconnues. Le guide du ministère la nomme, sans préciser une destination intérieure permanente ; suivez les panneaux et les consignes sur place.', en: 'One of the five recognised main gates. The Ministry guide names it but does not specify a fixed internal destination; follow signs and staff directions.' } }
     ];
     const title = GATE_UI[S.lang];
     const cards = gates.map(g => {
       const query = g.name[S.lang] + ' المسجد الحرام مكة';
       const url = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(query);
-      return `<article class="gate-card"><div class="gate-head"><span class="gate-number">${num(g.no)}</span><div><h3>${g.name[S.lang]}</h3><small>${title.main}</small></div></div><p>${g.desc[S.lang]}</p><a class="btn gold wide" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${title.go}</a></article>`;
+      const background = `linear-gradient(90deg,rgba(4,24,25,.88),rgba(4,24,25,.55)),url('${g.image}')`;
+      return `<article class="gate-card" style="background-image:${background}"><div class="gate-head"><span class="gate-number">${num(g.no)}</span><div><h3>${g.name[S.lang]}</h3><small>${title.main}</small></div></div><p>${g.desc[S.lang]}</p><a class="btn gold wide" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${ICONS.pin} ${title.go}</a></article>`;
     }).join('');
     const extra = S.lang === 'ar'
       ? '<section class="gate-note"><h3>منافذ ومسارات مهمة أخرى</h3><p><b>باب السلام:</b> يذكره دليل الوزارة ضمن المداخل المؤدية إلى صحن المطاف.</p><p><b>جسور الشبيكة وأجياد والأرقم:</b> مسارات للوصول إلى المطاف من الطابق الأول.</p><p><b>باب الصفا وباب النبي وباب المروة وجسر المروة:</b> منافذ للخروج من منطقة المسعى وفق توجيهات الهيئة.</p></section>'
