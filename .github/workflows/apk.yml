@@ -31,10 +31,10 @@ jobs:
               f.write(base64.b64decode(cfg["keystore_base64"], validate=True))
           os.chmod(path,0o600)
           with open(os.environ["GITHUB_ENV"],"a") as f:
-              f.write("ANDROID_KEYSTORE_PATH="+path+"\\n")
-              f.write("ANDROID_STORE_PASSWORD="+cfg["store_password"]+"\\n")
-              f.write("ANDROID_KEY_ALIAS="+cfg["key_alias"]+"\\n")
-              f.write("ANDROID_KEY_PASSWORD="+cfg["key_password"]+"\\n")
+              f.write("ANDROID_KEYSTORE_PATH="+path+"\n")
+              f.write("ANDROID_STORE_PASSWORD="+cfg["store_password"]+"\n")
+              f.write("ANDROID_KEY_ALIAS="+cfg["key_alias"]+"\n")
+              f.write("ANDROID_KEY_PASSWORD="+cfg["key_password"]+"\n")
           PY
       - name: Banque de données (OpenStreetMap, ODbL)
         id: bank
@@ -77,7 +77,7 @@ jobs:
             const miss=b.places.filter(p=>p.photo&&!fs.existsSync('web/'+p.photo)).length;
             out.push(c+' : '+n+' lieux, GPS '+g+', photos '+ph+' (fichiers manquants '+miss+'), identifiants uniques '+(ids.size===n)+', par catégorie '+JSON.stringify(by));
           }
-          fs.writeFileSync('bank-report.txt',out.join('\\n')+'\\n');console.log(out.join('\\n'));
+          fs.writeFileSync('bank-report.txt',out.join('\n')+'\n');console.log(out.join('\n'));
           "
           [ -f bank-build.json ] && cat bank-build.json >> bank-report.txt || true
       - name: Tests unitaires
@@ -114,4 +114,4 @@ jobs:
           cd /tmp/rep && git init -q -b build-report && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "rapport de construction" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-report
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\\nbank-report.txt" }
+        with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\nbank-report.txt" }
