@@ -422,22 +422,9 @@ nav button.on{color:#FFE2A0}
 .qibla-panel.aligned .qibla-arrow i{background:linear-gradient(#B8FFF7,#18AFA8)}
 .qibla-panel.aligned .compass-status{color:#B8FFF7}
 
-/* Photo backgrounds for the five main Haram gates */
-.gate-list .gate-card{
-  min-height:220px;
-  display:flex;
-  flex-direction:column;
-  justify-content:flex-end;
-  background-size:cover;
-  background-position:center;
-  background-repeat:no-repeat;
-  border:1px solid rgba(215,184,110,.55);
-  color:#fff;
-  overflow:hidden;
-}
-.gate-list .gate-card .gate-head h3,
-.gate-list .gate-card .gate-head small,
-.gate-list .gate-card p{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.65)}
-.gate-list .gate-card p{font-weight:500}
-.gate-list .gate-card .gate-number{box-shadow:0 2px 12px rgba(0,0,0,.28)}
-.gate-list .gate-card .btn{box-shadow:0 3px 12px rgba(0,0,0,.25)}
+
+
+/* Compact gate photos beside each name */
+.gate-thumb{width:62px;height:62px;flex:none;object-fit:cover;border-radius:12px;border:2px solid var(--gold);box-shadow:var(--shadow)}
+.gate-head{gap:10px}
+@media(max-width:380px){.gate-thumb{width:54px;height:54px}}
