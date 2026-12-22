@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Vibrator;
 import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
@@ -27,9 +28,9 @@ public class MainActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
-    getWindow().setStatusBarColor(Color.parseColor("#081426"));
+    getWindow().setStatusBarColor(Color.parseColor("#0a4631"));
     web = new WebView(this);
-    web.setBackgroundColor(Color.parseColor("#081426"));
+    web.setBackgroundColor(Color.parseColor("#0a4631"));
     setContentView(web);
     WebSettings s = web.getSettings();
     s.setJavaScriptEnabled(true);
@@ -43,6 +44,16 @@ public class MainActivity extends Activity {
         i.setType("text/plain");
         i.putExtra(Intent.EXTRA_TEXT, text);
         startActivity(Intent.createChooser(i, null));
+      }
+      @JavascriptInterface public void vibrate(String pattern) {
+        try {
+          String[] parts = pattern.split(",");
+          long[] p = new long[parts.length + 1];
+          p[0] = 0;
+          for (int k = 0; k < parts.length; k++) p[k + 1] = Math.max(0, Math.min(2000, Long.parseLong(parts[k].trim())));
+          Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+          if (v != null) v.vibrate(p, -1);
+        } catch (Exception ignored) {}
       }
     }, "AndroidShare");
     web.setWebViewClient(new WebViewClient() {

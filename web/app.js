@@ -30,10 +30,14 @@ const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).t
 const num = (n) => S.lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n);
 const toast = (m) => { const e = $('#toast'); e.textContent = m; e.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { e.hidden = true; }, 2200); };
 
+function applyCovers() {
+  for (const c of CITIES) { const v = S.bank[c]?.cover?.path; if (v) document.documentElement.style.setProperty('--cover-' + c, `url('${v}')`); }
+}
 async function loadBank() {
   await Promise.all(CITIES.map(async (c) => {
     try { const r = await fetch(`bank/${c}.json`); S.bank[c] = await r.json(); } catch { S.bank[c] = { places: [], missing: true }; }
   }));
+  applyCovers();
 }
 const all = () => CITIES.flatMap((c) => (S.bank[c]?.places || []).map((p) => (p.city = c, p)));
 const place = (id) => all().find((p) => p.id === id);
@@ -104,6 +108,26 @@ async function loadPrayerTimes() {
     S.prayerError = ''; store.set('prayerCache', { key, data: S.prayerData });
   } catch { S.prayerError = S.lang === 'ar' ? 'تعذر جلب المواقيت الآن. تحقق من اتصال الإنترنت وحاول مجددًا.' : S.lang === 'fr' ? 'Impossible de charger les horaires. Vérifiez votre connexion puis réessayez.' : 'Could not load prayer times. Check your connection and try again.'; }
 }
+let qiblaAligned = false, alignCount = 0, lastBuzz = 0;
+function buzz(pattern) {
+  try { if (window.AndroidShare?.vibrate) window.AndroidShare.vibrate(pattern.join(',')); else if (navigator.vibrate) navigator.vibrate(pattern); } catch { /* vibreur indisponible */ }
+}
+// Aligné = flèche de la Qibla à moins de 4° du haut ; on sort de l'état aligné au-delà de 9° (évite les vibrations en rafale).
+function checkQibla(h) {
+  if (!S.pos) return;
+  const diff = ((qiblaBearing(S.pos) - h + 540) % 360) - 180, ad = Math.abs(diff);
+  const panel = document.querySelector('.qibla-panel'), st = document.querySelector('.compass-status');
+  if (ad <= 4) alignCount++; else if (ad > 9) alignCount = 0;
+  if (!qiblaAligned && alignCount >= 4) {
+    qiblaAligned = true; panel?.classList.add('aligned');
+    if (Date.now() - lastBuzz > 1500) { lastBuzz = Date.now(); buzz([300, 100, 300]); }
+  } else if (qiblaAligned && ad > 9) { qiblaAligned = false; panel?.classList.remove('aligned'); }
+  if (st) {
+    const txtq = (ar, fr, en) => S.lang === 'ar' ? ar : S.lang === 'fr' ? fr : en;
+    st.textContent = qiblaAligned ? txtq('✓ أنت تواجه القبلة', '✓ Vous faites face à la Qibla', '✓ You are facing the Qibla')
+      : txtq(`${Math.round(h)}° — أدر الهاتف ${Math.round(ad)}° ${diff > 0 ? 'يمينًا' : 'يسارًا'}`, `${Math.round(h)}° — tournez de ${Math.round(ad)}° vers la ${diff > 0 ? 'droite' : 'gauche'}`, `${Math.round(h)}° — turn ${Math.round(ad)}° ${diff > 0 ? 'right' : 'left'}`);
+  }
+}
 function compassHandler(e) {
   let h = null;
   if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;
@@ -112,27 +136,26 @@ function compassHandler(e) {
     S.compassHeading = h;
     const arrow = document.querySelector('.qibla-arrow');
     if (arrow && S.pos) arrow.style.transform = 'rotate(' + (qiblaBearing(S.pos) - h) + 'deg)';
-    const readout = document.querySelector('[data-heading]');
-    if (readout) readout.textContent = Math.round(h) + '°';
+    checkQibla(h);
   }
 }
 async function startCompass() {
-  try {
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      const permission = await DeviceOrientationEvent.requestPermission();
-      if (permission !== 'granted') throw new Error('permission');
-    }
-    window.removeEventListener('deviceorientationabsolute', compassHandler, true);
-    window.removeEventListener('deviceorientation', compassHandler, true);
-    window.addEventListener('deviceorientationabsolute', compassHandler, true);
-    window.addEventListener('deviceorientation', compassHandler, true);
-    S.compassOn = true;
-    const msg = document.querySelector('.compass-status');
-    if (msg) msg.textContent = S.lang === 'ar' ? 'حرّك الهاتف ببطء لمعايرة البوصلة.' : S.lang === 'fr' ? 'Bougez doucement le téléphone pour calibrer la boussole.' : 'Move your phone slowly to calibrate the compass.';
-  } catch {
-    const msg = document.querySelector('.compass-status');
-    if (msg) msg.textContent = S.lang === 'ar' ? 'البوصلة غير متاحة أو لم يُسمح باستخدام المستشعر. يمكنك اتباع زاوية القبلة.' : S.lang === 'fr' ? 'Boussole indisponible ou autorisation refusée. Suivez l’angle indiqué.' : 'Compass unavailable or permission denied. Use the displayed bearing.';
-  }
+  const msg = () => document.querySelector('.compass-status');
+  const say = (ar, fr, en) => { const m = msg(); if (m) m.textContent = S.lang === 'ar' ? ar : S.lang === 'fr' ? fr : en; };
+  let denied = false;
+  try {   // iOS exige une autorisation ; sur Android elle n'existe pas (ou est accordée d'office) : un refus ne doit pas empêcher d'essayer.
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') denied = (await DeviceOrientationEvent.requestPermission()) !== 'granted';
+  } catch { denied = true; }
+  window.removeEventListener('deviceorientationabsolute', compassHandler, true);
+  window.removeEventListener('deviceorientation', compassHandler, true);
+  window.addEventListener('deviceorientationabsolute', compassHandler, true);
+  window.addEventListener('deviceorientation', compassHandler, true);
+  S.compassOn = true; S.compassHeading = null;
+  say('حرّك الهاتف ببطء لمعايرة البوصلة.', 'Bougez doucement le téléphone pour calibrer la boussole.', 'Move your phone slowly to calibrate the compass.');
+  setTimeout(() => {
+    if (S.compassHeading == null) say(denied ? 'لم يُسمح باستخدام المستشعر. يمكنك اتباع زاوية القبلة.' : 'البوصلة غير متاحة في هذا الجهاز. يمكنك اتباع زاوية القبلة.',
+      denied ? 'Capteur non autorisé. Suivez l’angle de la Qibla.' : 'Boussole indisponible sur cet appareil. Suivez l’angle de la Qibla.', denied ? 'Sensor not allowed. Follow the Qibla angle.' : 'Compass unavailable on this device. Follow the Qibla angle.');
+  }, 3000);
 }
 
 function homePrayerCard() {
@@ -348,15 +371,15 @@ function geoWelcome(state, message = '') {
     const style = document.createElement('style');
     style.id = 'geo-welcome-style';
     style.textContent = `
-      #geo-welcome{position:fixed;inset:0;z-index:100000;background:rgba(3,10,20,.78);display:grid;place-items:center;padding:22px;backdrop-filter:blur(7px)}
+      #geo-welcome{position:fixed;inset:0;z-index:100000;background:rgba(3,28,20,.78);display:grid;place-items:center;padding:22px;backdrop-filter:blur(7px)}
       #geo-welcome[hidden]{display:none}
-      #geo-welcome .gw-card{width:min(100%,390px);background:#11233d;color:#f7f4ec;border:1px solid rgba(229,189,104,.55);border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px #0008}
+      #geo-welcome .gw-card{width:min(100%,390px);background:#0f4a35;color:#f7f4ec;border:1px solid rgba(229,189,104,.55);border-radius:22px;padding:26px 22px;text-align:center;box-shadow:0 20px 60px #0008}
       #geo-welcome .gw-pin{font-size:38px;color:#e5bd68;margin-bottom:10px}
       #geo-welcome h2{font-size:21px;margin:4px 0 12px}
       #geo-welcome p{line-height:1.8;color:#d5deeb;margin:0 0 18px}
       #geo-welcome button{width:100%;border:0;border-radius:12px;padding:13px 16px;font:inherit;font-weight:700;background:#e5bd68;color:#081426;cursor:pointer}
       #geo-welcome button:disabled{opacity:.8;cursor:default}
-      #geo-welcome .gw-later{background:transparent;color:#d5deeb;border:1px solid #52647c;margin-top:9px}
+      #geo-welcome .gw-later{background:transparent;color:#d5deeb;border:1px solid #3f9170;margin-top:9px}
     `;
     document.head.append(style);
     box = document.createElement('div');
@@ -460,6 +483,7 @@ function drawDrawer() {
 }
 
 function render() {
+  qiblaAligned = false; alignCount = 0;
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
   const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());

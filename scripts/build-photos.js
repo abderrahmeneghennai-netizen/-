@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir, unlink, stat, readdir } from 'node:fs/promi
 import { execFileSync } from 'node:child_process';
 import { FREE_LICENSE, commonsFile } from '../web/lib.js';
 import { PLACES, CONSULTED } from '../web/data.js';
-import { EXTRA, WP_FOR_CURATED, BOX } from './landmarks-extra.js';
+import { EXTRA, WP_FOR_CURATED, BOX, COVERS, COVER_SEARCH } from './landmarks-extra.js';
 
 const UA = { 'user-agent': 'rafiq-al-haramain-photo-builder/3.0 (https://github.com/abderrahmeneghennai-netizen; offline pilgrim guide)' };
 const MAX_PER_PLACE = Number(process.env.MAX_PHOTOS || 2);
@@ -200,6 +200,40 @@ for (const t of targets) {
   }
   rep.photos = photos.length; rep.files = photos.map((p) => p.title);
   say(`${t.id} : ${rep.resolved || 'recherche Commons'} ${qid || ''} catégorie=${rep.category || '-'} → ${photos.length} photo(s)`);
+}
+
+// ---- photos de couverture des villes : fichiers épinglés, sinon candidats à choisir (clairs, de jour, grande taille)
+const mean = (path) => { try { return Number(execFileSync('convert', [path, '-colorspace', 'Gray', '-format', '%[fx:mean]', 'info:']).toString()); } catch { return 0.5; } };
+for (const c of cities) {
+  const pins = COVERS[c] || [];
+  if (pins.length) {
+    await fileInfo(pins);
+    const pin = pins.find((f) => info[f] && info[f].mime === 'image/jpeg' && FREE_LICENSE.test(info[f].license));
+    if (!pin) { say(`COUVERTURE ${c} : aucun fichier épinglé utilisable`); continue; }
+    const raw = await get(info[pin].url, true); if (!raw) continue;
+    const out = new URL(`../web/photos/cover-${c}.jpg`, import.meta.url);
+    await writeFile(out, raw);
+    try { execFileSync('convert', [out.pathname, '-auto-orient', '-resize', '960x960>', '-strip', '-interlace', 'Plane', '-quality', '74', out.pathname]); } catch { /* original */ }
+    banks[c].cover = { path: `photos/cover-${c}.jpg`, artist: info[pin].artist, license: info[pin].license, page: info[pin].page, title: pin };
+    say(`COUVERTURE ${c} : ${pin}`);
+  } else {
+    const cs = COVER_SEARCH[c]; let pool = [];
+    for (const cat of cs.cats) pool.push(...await categoryFiles(cat));
+    for (const qy of cs.queries) pool.push(...await searchFiles(qy));
+    pool = [...new Set(pool)]; await fileInfo(pool);
+    const ok = pool.filter((f) => good(f) && info[f].w >= 2000 && info[f].w / info[f].h >= 1.3 && info[f].w / info[f].h <= 2.2).sort((a, b) => info[b].bytes - info[a].bytes).slice(0, 24);
+    const dir = new URL(`../cover-candidates/${c}/`, import.meta.url); await mkdir(dir, { recursive: true });
+    let n = 0; const lines = [];
+    for (const f of ok) {
+      if (n >= 12) break;
+      const raw = await get(info[f].url, true); if (!raw) continue;
+      const out = new URL(`${String(n + 1).padStart(2, '0')}.jpg`, dir); await writeFile(out, raw);
+      const m = mean(out.pathname); if (m < 0.38 || m > 0.82) { await unlink(out); continue; }   // ni trop sombre ni délavé
+      lines.push(`${String(n + 1).padStart(2, '0')}\t${f}\t${info[f].w}x${info[f].h}\tluminosité ${m.toFixed(2)}\t${info[f].license}`); n++;
+    }
+    await writeFile(new URL('list.txt', dir), lines.join('\n') + '\n');
+    say(`COUVERTURE ${c} : ${n} candidats proposés (aucun fichier épinglé)`); lines.forEach((l) => say('  ' + l));
+  }
 }
 
 // ---- doublons : une fiche OpenStreetMap qui porte le même Wikidata qu'un lieu principal est fusionnée dans celui-ci

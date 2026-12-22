@@ -45,3 +45,11 @@ export const EXTRA = [
   { id: 'seven-mosques', city: 'madinah', kind: 'historical', name: L('المساجد السبعة (موقع غزوة الخندق)', 'Les Sept Mosquées (site de la bataille du Fossé)', 'Seven Mosques (Battle of the Trench site)'), wp: { en: ['Seven Mosques'], ar: ['المساجد السبعة'] } },
   { id: 'hejaz-station', city: 'madinah', kind: 'historical', name: L('محطة الحجاز التاريخية', 'Gare historique du Hedjaz', 'Hejaz Railway Station'), wp: { en: ['Hejaz Railway Museum', 'Medina railway station', 'Hejaz railway station'], ar: ['محطة سكة حديد الحجاز بالمدينة المنورة', 'محطة الحجاز'] }, cat: ['Hejaz Railway Museum', 'Medina railway station', 'Hejaz railway station (Medina)'], commonsSearch: ['Hejaz Railway Museum Medina'], must: 'hejaz|hijaz|railway|station|حجاز' }
 ];
+
+// Photos de couverture des villes (cartes Accueil / Carte). Vide = le script propose des candidats
+// (dossier cover-candidates + planche dans le rapport) ; on y épingle ensuite les fichiers choisis.
+export const COVERS = { makkah: [], madinah: [] };
+export const COVER_SEARCH = {
+  makkah: { cats: ['Masjid al-Haram', 'Kaaba', 'Mecca'], queries: ['Masjid al-Haram Kaaba aerial view', 'Kaaba Mecca panorama day', 'Great Mosque of Mecca daytime'] },
+  madinah: { cats: ['Al-Masjid an-Nabawi', 'Green Dome', 'Medina'], queries: ['Prophet\'s Mosque Medina day', 'Masjid an-Nabawi umbrellas courtyard', 'Green Dome Medina daytime'] }
+};
