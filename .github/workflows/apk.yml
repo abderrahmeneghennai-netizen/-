@@ -15,6 +15,27 @@ jobs:
         with: { node-version: 22 }
       - name: Outils Android
         run: sudo apt-get update -qq && sudo apt-get install -y -qq aapt dalvik-exchange apksigner zipalign android-sdk-platform-23 default-jdk-headless imagemagick > /dev/null
+      - name: Charger la clé privée permanente
+        env:
+          ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
+        run: |
+          if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
+            echo "::error::Le secret GitHub ANDROID_SIGNING_CONFIG doit être ajouté avant de construire l'APK."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, json, base64
+          cfg=json.loads(os.environ["ANDROID_SIGNING_CONFIG"])
+          path="/tmp/rafiq-release.keystore"
+          with open(path,"wb") as f:
+              f.write(base64.b64decode(cfg["keystore_base64"], validate=True))
+          os.chmod(path,0o600)
+          with open(os.environ["GITHUB_ENV"],"a") as f:
+              f.write("ANDROID_KEYSTORE_PATH="+path+"\\n")
+              f.write("ANDROID_STORE_PASSWORD="+cfg["store_password"]+"\\n")
+              f.write("ANDROID_KEY_ALIAS="+cfg["key_alias"]+"\\n")
+              f.write("ANDROID_KEY_PASSWORD="+cfg["key_password"]+"\\n")
+          PY
       - name: Banque de données (OpenStreetMap, ODbL)
         id: bank
         continue-on-error: true
@@ -56,7 +77,7 @@ jobs:
             const miss=b.places.filter(p=>p.photo&&!fs.existsSync('web/'+p.photo)).length;
             out.push(c+' : '+n+' lieux, GPS '+g+', photos '+ph+' (fichiers manquants '+miss+'), identifiants uniques '+(ids.size===n)+', par catégorie '+JSON.stringify(by));
           }
-          fs.writeFileSync('bank-report.txt',out.join('\n')+'\n');console.log(out.join('\n'));
+          fs.writeFileSync('bank-report.txt',out.join('\\n')+'\\n');console.log(out.join('\\n'));
           "
           [ -f bank-build.json ] && cat bank-build.json >> bank-report.txt || true
       - name: Tests unitaires
@@ -83,7 +104,7 @@ jobs:
         run: |
           cp build/rafiq-al-haramain-test.apk Rafiq-Al-Haramain.apk
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt photo-report.txt --target "${{ github.sha }}" --title "Rafiq Al Haramain" --notes "APK de test (clé de test). Contenu : voir bank-report.txt."
+          gh release create latest Rafiq-Al-Haramain.apk bank-report.txt photo-report.txt --target "${{ github.sha }}" --title "Rafiq Al Haramain" --notes "APK signée avec la clé privée permanente. Contenu : voir bank-report.txt."
       - name: Rapport lisible sur la branche build-report
         if: always()
         run: |
@@ -93,4 +114,4 @@ jobs:
           cd /tmp/rep && git init -q -b build-report && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "rapport de construction" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-report
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\nbank-report.txt" }
+        with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\\nbank-report.txt" }
