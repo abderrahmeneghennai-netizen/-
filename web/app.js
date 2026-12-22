@@ -452,13 +452,10 @@ function drawDrawer() {
     const links = group.items.map(([route,label,ico]) =>
       '<a class="drawer-link" href="#' + route + '">' + (ICONS[ico] || ICONS.info) + '<span>' + label + '</span></a>'
     ).join('');
-    if (group.city) {
-      const active = detectedCity() === group.city;
-      return '<details class="drawer-city">' +
-        '<summary>' + group.title + (active ? '<small>موقعك الحالي</small>' : '') + '<i>⌄</i></summary>' +
-        '<div class="drawer-city-items">' + links + '</div></details>';
-    }
-    return '<div class="drawer-label">' + group.title + '</div>' + links;
+    const active = group.city && detectedCity() === group.city;
+    return '<details class="drawer-city">' +
+      '<summary>' + group.title + (active ? '<small>موقعك الحالي</small>' : '') + '<i>⌄</i></summary>' +
+      '<div class="drawer-city-items">' + links + '</div></details>';
   }).join('');
 }
 
