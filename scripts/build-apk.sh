@@ -5,11 +5,11 @@ cd "$(dirname "$0")/.."
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 B=build; rm -rf $B; mkdir -p $B/gen $B/classes $B/assets
 cp -r web $B/assets/web
-# Generate Android launcher icon sizes from the shared Arabic-brand SVG.
+# Use the exact supplied Arabic brand artwork for every Android launcher size.
 for spec in "mipmap-mdpi 48" "mipmap-hdpi 72" "mipmap-xhdpi 96" "mipmap-xxhdpi 144" "mipmap-xxxhdpi 192"; do
   set -- $spec
   mkdir -p "android/res/$1"
-  convert -background none web/logo.svg -resize "$2x$2" "android/res/$1/ic_launcher.png"
+  convert web/icon.jpg -resize "$2x$2" "android/res/$1/ic_launcher.png"
 done
 aapt package -f -m -J $B/gen -M android/AndroidManifest.xml -S android/res -A $B/assets -I $JAR -F $B/unsigned.apk
 javac -source 8 -target 8 -Xlint:-options -bootclasspath $JAR -d $B/classes $(find android/src $B/gen -name '*.java')
