@@ -318,3 +318,54 @@ nav button.on{color:#FFE2A0}
 .drawer-city>summary:before{background:rgba(53,198,174,.18);color:var(--accent)}
 .qibla-panel{background:linear-gradient(145deg,#075B46,#168B62);border-color:#35A98B}
 .next-prayer,.home-next{background:linear-gradient(110deg,#075B46,#168B62 72%,#159B83)}
+
+
+/* Palette Turquoise Premium — priorité au turquoise, sans changement fonctionnel. */
+:root{
+  --bg:#F0FAF9;
+  --panel:#FFFFFF;
+  --ink:#123F49;
+  --muted:#58777A;
+  --line:#D6ECE9;
+  --gold:#D9B96E;
+  --accent:#08AFA3;
+  --green:#08AFA3;
+  --green-d:#087F83;
+  --shadow:0 10px 28px rgba(8,127,131,.11);
+}
+:root[data-theme=dark]{
+  --bg:#082B30;
+  --panel:#103D42;
+  --ink:#EAF9F7;
+  --muted:#B4D5D2;
+  --line:#286268;
+  --gold:#D9B96E;
+  --accent:#45D6C5;
+  --green:#08AFA3;
+  --green-d:#087F83;
+  --shadow:0 10px 28px rgba(0,0,0,.3);
+}
+header{background:linear-gradient(120deg,#087F83,#08AFA3 68%,#45D6C5);border-color:#45D6C5}
+header select,header button,#menu-toggle{background:#087F83;border-color:#45D6C5}
+nav{background:linear-gradient(110deg,#087F83,#08AFA3);border-color:#45D6C5}
+nav button{color:#D9F7F3}
+nav button.on{color:#FFE8B0}
+.hero{background:linear-gradient(135deg,#08AFA3,#087F83 72%,#123F49)!important}
+.hero-modern{background:radial-gradient(circle at 90% 5%,rgba(217,185,110,.22),transparent 36%),linear-gradient(135deg,#087F83,#08AFA3 68%,#123F49);border-color:rgba(217,185,110,.4)}
+.hero-modern .live-pill{border-color:rgba(217,185,110,.48);color:#FFE9B8}
+.hero-modern .live-pill i{background:#45D6C5}
+.hero-modern h1{color:#FFE8B0}
+.dest,.dest-modern .dest{background:linear-gradient(135deg,#D9B96E,#45D6C5,#08AFA3)!important}
+.feature-icon{background:rgba(69,214,197,.16);color:var(--accent)}
+.btn.gold{background:linear-gradient(135deg,#08AFA3,#087F83);border-color:#087F83;color:#fff}
+.chip.on,.iconbtn.on,.num{background:#08AFA3;border-color:#08AFA3;color:#fff}
+.drawer-city>summary:before{background:rgba(69,214,197,.18);color:var(--accent)}
+.qibla-panel{background:linear-gradient(145deg,#087F83,#08AFA3 72%,#123F49);border-color:#45D6C5}
+.next-prayer,.home-next{background:linear-gradient(110deg,#087F83,#08AFA3 72%,#123F49)}
+.cat svg,.stars,.ar-name,.day,.link{color:var(--accent)}
+.warn{border-inline-start-color:var(--accent)}
+.qibla-panel.aligned{border-color:#45D6C5;box-shadow:0 0 0 3px rgba(69,214,197,.3),0 0 30px rgba(69,214,197,.35)}
+.qibla-panel.aligned .compass-ring{box-shadow:0 0 0 3px #45D6C5,0 0 28px rgba(69,214,197,.7)}
+.qibla-panel.aligned .qibla-arrow{color:#45D6C5}
+.qibla-panel.aligned .qibla-arrow i{background:linear-gradient(#A8FFF4,#08AFA3)}
+.qibla-panel.aligned .compass-status{color:#B9FFF5}
