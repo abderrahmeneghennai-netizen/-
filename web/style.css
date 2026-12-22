@@ -424,7 +424,9 @@ nav button.on{color:#FFE2A0}
 
 
 
-/* Compact gate photos beside each name */
-.gate-thumb{width:62px;height:62px;flex:none;object-fit:cover;border-radius:12px;border:2px solid var(--gold);box-shadow:var(--shadow)}
-.gate-head{gap:10px}
-@media(max-width:380px){.gate-thumb{width:54px;height:54px}}
+/* Tiny gate photo aligned directly beside its name */
+.gate-thumb{width:40px;height:40px;flex:none;object-fit:cover;border-radius:8px;border:1.5px solid var(--gold);box-shadow:none}
+.gate-head{gap:8px}
+.gate-head .gate-number{width:36px;height:36px;border-radius:10px;font-size:1rem}
+.gate-head h3{margin:0}
+@media(max-width:380px){.gate-thumb{width:36px;height:36px}.gate-head{gap:6px}}
