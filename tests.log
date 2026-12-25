@@ -1,0 +1,80 @@
+
+> rafiq-al-haramain@0.4.0 test
+> node --test tests/unit.test.js
+
+TAP version 13
+# Subtest: distance Haram - Arafat : environ 18 km
+ok 1 - distance Haram - Arafat : environ 18 km
+  ---
+  duration_ms: 0.719164
+  type: 'test'
+  ...
+# Subtest: prix
+ok 2 - prix
+  ---
+  duration_ms: 0.171739
+  type: 'test'
+  ...
+# Subtest: normalisation arabe : voyelles, tatweel, variantes
+ok 3 - normalisation arabe : voyelles, tatweel, variantes
+  ---
+  duration_ms: 0.919136
+  type: 'test'
+  ...
+# Subtest: classification OSM vers catégories
+ok 4 - classification OSM vers catégories
+  ---
+  duration_ms: 0.135604
+  type: 'test'
+  ...
+# Subtest: toRecord : rien d’inventé, non vérifié, pas de nom = rejeté sauf toilettes
+ok 5 - toRecord : rien d’inventé, non vérifié, pas de nom = rejeté sauf toilettes
+  ---
+  duration_ms: 0.400184
+  type: 'test'
+  ...
+# Subtest: filtres de la banque
+ok 6 - filtres de la banque
+  ---
+  duration_ms: 0.215465
+  type: 'test'
+  ...
+# Subtest: licences de photos : seules les licences libres
+ok 7 - licences de photos : seules les licences libres
+  ---
+  duration_ms: 0.188164
+  type: 'test'
+  ...
+# Subtest: liens et échappement
+ok 8 - liens et échappement
+  ---
+  duration_ms: 0.135294
+  type: 'test'
+  ...
+# Subtest: textes en trois langues, icônes pour chaque catégorie
+ok 9 - textes en trois langues, icônes pour chaque catégorie
+  ---
+  duration_ms: 1.045927
+  type: 'test'
+  ...
+# Subtest: banque embarquée : format, coordonnées plausibles, aucun avis ni photo inventés
+ok 10 - banque embarquée : format, coordonnées plausibles, aucun avis ni photo inventés
+  ---
+  duration_ms: 7.87404
+  type: 'test'
+  ...
+# Subtest: direction vers l’hôtel et numéro à composer
+ok 11 - direction vers l’hôtel et numéro à composer
+  ---
+  duration_ms: 0.307333
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 57.981432

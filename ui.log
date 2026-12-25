@@ -1,0 +1,29 @@
+
+> rafiq-al-haramain@0.4.0 test:ui
+> node tests/ui.test.cjs
+
+OK   ouverture en arabe, RTL, deux grandes destinations
+FAIL français : The input did not match the regular expression /Médine/. Input:
+FAIL mode jour/nuit : page.click: Timeout 30000ms exceeded.
+FAIL Médine : grille de 11 catégories avec compteurs : page.click: Timeout 30000ms exceeded.
+FAIL liste hôtels triée par distance (depuis la position GPS) : page.click: Timeout 30000ms exceeded.
+FAIL recherche arabe normalisée : page.fill: Timeout 30000ms exceeded.
+FAIL filtre étoiles : page.waitForSelector: Timeout 30000ms exceeded.
+FAIL fiche : photo, description, lien Google Maps, avis puis source : page.click: Timeout 30000ms exceeded.
+FAIL favori conservé après rechargement : page.click: Timeout 30000ms exceeded.
+FAIL avis local : enregistré, moyenne, étiqueté “sur cet appareil” : page.click: Timeout 30000ms exceeded.
+OK   les lieux des catégories ouvrent Google Maps directement
+FAIL lieu documenté avec photo + crédit de licence : locator.innerText: Timeout 30000ms exceeded.
+OK   lieu sans photo : repère de catégorie, aucune image inventée
+FAIL ajout au programme : page.click: Timeout 30000ms exceeded.
+FAIL plan hors ligne : canevas dessiné et fiche ouverte au toucher : page.click: Timeout 30000ms exceeded.
+FAIL MODE AVION : rechargement, accueil et lieux de la banque : page.click: Timeout 30000ms exceeded.
+FAIL MODE AVION : recherche, fiche, coordonnées : page.fill: Timeout 30000ms exceeded.
+FAIL MODE AVION : guide Omra : page.click: Target page, context or browser has been closed
+FAIL MODE AVION : plan hors ligne : page.click: Target page, context or browser has been closed
+OK   aucune requête externe après installation (banque réelle)
+FAIL aucune requête externe (banque factice) : Expected values to be strictly deep-equal:
+OK   aucune erreur JavaScript
+FAIL Qibla and prayer times load after location is granted : browserContext.newPage: Target page, context or browser has been closed
+FAIL location denial does not trigger repeated automatic requests : browser.newContext: Target page, context or browser has been closed
+FAIL gate introduction is shortened and removes five-gates phrase : page.goto: Target page, context or browser has been closed

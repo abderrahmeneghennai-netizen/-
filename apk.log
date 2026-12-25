@@ -1,0 +1,9 @@
+
+> rafiq-al-haramain@0.4.0 apk
+> bash scripts/build-apk.sh
+
+    (skipping file '.real' due to ANDROID_AAPT_IGNORE pattern '.*')
+Verifies
+Verified using v1 scheme (JAR signing): true
+Verified using v2 scheme (APK Signature Scheme v2): true
+-rw------- 1 runner runner 6823293 Dec 25 23:28 build/rafiq-al-haramain-test.apk

@@ -1,0 +1,4 @@
+makkah : 2037 lieux, GPS 2037, photos 19 (fichiers manquants 0), identifiants uniques true, par catégorie {"landmarks":18,"mosques":407,"hotels":825,"restaurants":190,"medical":84,"pharmacy":51,"transport":359,"toilets":101,"water":2}
+madinah : 1004 lieux, GPS 1004, photos 12 (fichiers manquants 0), identifiants uniques true, par catégorie {"landmarks":12,"mosques":271,"hotels":347,"restaurants":222,"medical":31,"pharmacy":44,"transport":29,"toilets":44,"water":4}
+banques dans l'APK : 2 ; photos dans l'APK : 62
+package: name='dz.rafiq.haramain' versionCode='12' versionName='0.10.2' platformBuildVersionName='6.0.1' platformBuildVersionCode='23'

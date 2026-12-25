@@ -1,0 +1,352 @@
+{
+ "at": "2026-12-25T23:21:55.298Z",
+ "places": {
+  "black-stone": {
+   "city": "makkah",
+   "resolved": "ar:الحجر الأسود",
+   "qid": "Q715286",
+   "category": "Black Stone",
+   "photos": 2,
+   "files": [
+    "File:Black stone.jpg",
+    "File:Coveting the Black Stone.jpg"
+   ]
+  },
+  "maqam": {
+   "city": "makkah",
+   "resolved": "ar:مقام إبراهيم",
+   "qid": "Q3696312",
+   "category": "Maqam Ibrahim",
+   "photos": 2,
+   "files": [
+    "File:Khalili Collection Hajj and Arts of Pilgrimage txt 0243.1.jpg",
+    "File:Pilgrims begin this year's Hajj rituals with a circumambulation of the Kaaba (2025) (2).jpg"
+   ]
+  },
+  "safa-marwa": {
+   "city": "makkah",
+   "resolved": "ar:الصفا والمروة",
+   "qid": "Q900671",
+   "category": null,
+   "photos": 2,
+   "files": [
+    "File:Mount Safa Mecca.jpg",
+    "File:Al-Marwah 2.JPG"
+   ]
+  },
+  "masaa": {
+   "city": "makkah",
+   "resolved": "ar:الصفا والمروة",
+   "qid": "Q900671",
+   "category": null,
+   "photos": 2,
+   "files": [
+    "File:Mas'aa2.jpg",
+    "File:Mas'aa3.jpg"
+   ]
+  },
+  "zamzam": {
+   "city": "makkah",
+   "resolved": "ar:زمزم",
+   "qid": "Q146038",
+   "category": "Zamzam Well",
+   "photos": 2,
+   "files": [
+    "File:Zamzamwill.JPG",
+    "File:Khalili Collection Hajj and Arts of Pilgrimage mxd 0366.jpg"
+   ]
+  },
+  "hira": {
+   "city": "makkah",
+   "resolved": "ar:غار حراء",
+   "qid": "Q850602",
+   "category": "Hira Cave",
+   "photos": 2,
+   "files": [
+    "File:Cave Hira.jpg",
+    "File:Hira Cave.jpg"
+   ]
+  },
+  "nour": {
+   "city": "makkah",
+   "resolved": "ar:جبل النور",
+   "qid": "Q1033157",
+   "category": "Jabal al-Nour",
+   "photos": 2,
+   "files": [
+    "File:Jabal Nur.JPG",
+    "File:Baha 1308 IMG 4250.jpg"
+   ]
+  },
+  "thawr": {
+   "city": "makkah",
+   "resolved": "ar:جبل ثور",
+   "qid": "Q4116104",
+   "category": "Jabal Thawr",
+   "photos": 2,
+   "files": [
+    "File:Jabele thor - panoramio.jpg",
+    "File:Turkish Pilgrims at Jabal Thawr in Makkah, Saudi Arabia, 4 April 2015.jpg"
+   ]
+  },
+  "jinn": {
+   "city": "makkah",
+   "resolved": "ar:مسجد الجن",
+   "qid": "Q6812533",
+   "category": "Masjid al-Jinn",
+   "photos": 2,
+   "files": [
+    "File:Mosque of the Jinn 03.jpg",
+    "File:Mosque of the Jinn, Mecca, Saudi Arabia (1).jpg"
+   ]
+  },
+  "taneem": {
+   "city": "makkah",
+   "resolved": "ar:مسجد التنعيم",
+   "qid": "Q3850811",
+   "category": "Masjid Aisha (Mecca)",
+   "photos": 2,
+   "files": [
+    "File:Masjid Aisha (1).jpg",
+    "File:Wide angle of Ayesha Mosque.jpg"
+   ]
+  },
+  "mualla": {
+   "city": "makkah",
+   "resolved": "ar:مقبرة المعلاة",
+   "qid": "Q42004",
+   "category": "Jannat-ul-Maualla",
+   "photos": 2,
+   "files": [
+    "File:Jannat-ul-Maualla at present.JPG",
+    "File:Grave of Asma bint Abi Bakr, al-Malaa cemetery, Mecca, Saudi Arabia.jpg"
+   ]
+  },
+  "jamarat": {
+   "city": "makkah",
+   "resolved": "ar:جسر الجمرات",
+   "qid": "Q1261987",
+   "category": "Jamarat Bridge",
+   "photos": 2,
+   "files": [
+    "File:The sprawling Jamarat bridge - Flickr - Al Jazeera English.jpg",
+    "File:Amellie - Stoning of the devil 2006 Hajj.jpg"
+   ]
+  },
+  "rahma": {
+   "city": "makkah",
+   "resolved": "ar:جبل عرفة",
+   "qid": "Q216894",
+   "category": "Mount Arafat",
+   "photos": 2,
+   "files": [
+    "File:Hajj 1965 09.jpg",
+    "File:Arafat pilgrims.jpg"
+   ]
+  },
+  "muzdalifah": {
+   "city": "makkah",
+   "resolved": "ar:مزدلفة",
+   "qid": "Q1788735",
+   "category": null,
+   "photos": 2,
+   "files": [
+    "File:Muzdalifa.JPG",
+    "File:Fajr in Muzdalifah.jpg"
+   ]
+  },
+  "mina": {
+   "city": "makkah",
+   "resolved": "ar:منى",
+   "qid": "Q753276",
+   "category": "Mina",
+   "photos": 2,
+   "files": [
+    "File:Mina Overview.JPG",
+    "File:Crowds in Mina head to the Jamarat Bridge - Flickr - Al Jazeera English.jpg"
+   ]
+  },
+  "arafat": {
+   "city": "makkah",
+   "resolved": "ar:جبل عرفة",
+   "qid": "Q216894",
+   "category": "Mount Arafat",
+   "photos": 2,
+   "files": [
+    "File:Jabal-e-Rehmat.jpg",
+    "File:Jabal-e-Rehmat (Mount Arafat).jpg"
+   ]
+  },
+  "kaaba": {
+   "city": "makkah",
+   "resolved": "ar:الكعبة",
+   "qid": "Q29466",
+   "category": "Kaaba",
+   "photos": 2,
+   "files": [
+    "File:Kaaba2.JPG",
+    "File:Al-Haram mosque - Flickr - Al Jazeera English.jpg"
+   ]
+  },
+  "haram": {
+   "city": "makkah",
+   "resolved": "ar:المسجد الحرام",
+   "qid": "Q428858",
+   "category": "Masjid al-Haram",
+   "photos": 2,
+   "files": [
+    "File:Arches in the great mosque of Mecca..jpg",
+    "File:Edited Great Mosque of Mecca1 5-2019-ccsa4.0 (cropped).jpg"
+   ]
+  },
+  "green-dome": {
+   "city": "madinah",
+   "resolved": "ar:القبة الخضراء",
+   "qid": "Q727042",
+   "category": "Green Dome",
+   "photos": 2,
+   "files": [
+    "File:Dome of Prophet's Mosque - Medina.jpg",
+    "File:Burial of Muhammad.jpg"
+   ]
+  },
+  "rawdah": {
+   "city": "madinah",
+   "resolved": "ar:الروضة (المسجد النبوي)",
+   "qid": "Q12187922",
+   "category": null,
+   "photos": 2,
+   "files": [
+    "File:Al-Rawda.JPG",
+    "File:Rawdah by Uleke.jpg"
+   ]
+  },
+  "quba": {
+   "city": "madinah",
+   "resolved": "ar:مسجد قباء",
+   "qid": "Q276569",
+   "category": "Quba Mosque",
+   "photos": 2,
+   "files": [
+    "File:Quba Mosque from Afar (2024).jpg",
+    "File:Kaaba in macca.jpg"
+   ]
+  },
+  "qiblatayn": {
+   "city": "madinah",
+   "resolved": "ar:مسجد القبلتين",
+   "qid": "Q2334553",
+   "category": "Qiblatayn Mosque",
+   "photos": 2,
+   "files": [
+    "File:Masjid al-Qiblatain.jpg",
+    "File:MQiblat 091109-0115.jpg"
+   ]
+  },
+  "ghamama": {
+   "city": "madinah",
+   "resolved": "ar:مسجد الغمامة",
+   "qid": "Q12242769",
+   "category": "Mosque of Al-Ghamama",
+   "photos": 2,
+   "files": [
+    "File:Mezquita de Al-Ghamama, Medina, Arabia Saudita, 2025-05-22, DD 03.jpg",
+    "File:Mosque of Al-Ghamama 2026-05-13.jpg"
+   ]
+  },
+  "jumuah": {
+   "city": "madinah",
+   "resolved": "ar:مسجد الجمعة",
+   "qid": "Q14921963",
+   "category": "Al-Jum'ah Mosque (Medina)",
+   "photos": 2,
+   "files": [
+    "File:Masjid Jum'ah.jpg",
+    "File:Madina trip 69.jpg"
+   ]
+  },
+  "uthman-well": {
+   "city": "madinah",
+   "resolved": "ar:بئر رومة",
+   "qid": "Q7182798",
+   "category": null,
+   "photos": 1,
+   "files": [
+    "File:بئر مزرعة عثمان بن عفان رضي الله عنه.jpg"
+   ]
+  },
+  "seven-mosques": {
+   "city": "madinah",
+   "resolved": "ar:المساجد السبعة",
+   "qid": "Q12192912",
+   "category": "The Seven Mosques (Madinah)",
+   "photos": 2,
+   "files": [
+    "File:Sab'u Masajid.jpg",
+    "File:MasjidNabawi.jpg"
+   ]
+  },
+  "hejaz-station": {
+   "city": "madinah",
+   "resolved": "en:Hejaz Railway Museum",
+   "qid": "Q5701241",
+   "category": null,
+   "photos": 2,
+   "files": [
+    "File:Madinah Museum.JPG",
+    "File:Madinah Railroad Museum.JPG"
+   ]
+  },
+  "uhud": {
+   "city": "madinah",
+   "resolved": "ar:جبل أحد",
+   "qid": "Q1436040",
+   "category": "Mount Uhud",
+   "photos": 2,
+   "files": [
+    "File:Mount Uhud.JPG",
+    "File:Mount Uhud Panorama.jpg"
+   ]
+  },
+  "baqi": {
+   "city": "madinah",
+   "resolved": "ar:البقيع",
+   "qid": "Q154204",
+   "category": "Al-Baqi'",
+   "photos": 2,
+   "files": [
+    "File:Al-Baqi Cemetery 2021.jpg",
+    "File:Baghi tomb.jpg"
+   ]
+  },
+  "nabawi": {
+   "city": "madinah",
+   "resolved": "ar:المسجد النبوي",
+   "qid": "Q486080",
+   "category": "Al-Masjid an-Nabawi",
+   "photos": 2,
+   "files": [
+    "File:Madeena masjid nabavi 12122008230.jpg",
+    "File:Al-Masjid AL-Nabawi Door.jpg"
+   ]
+  }
+ },
+ "unresolved": [],
+ "duplicatesRefused": [
+  "File:Baha 1308 IMG 4250.jpg (déjà pour nour, refusé pour thawr)",
+  "File:Hajj 1965 09.jpg (déjà pour rahma, refusé pour arafat)",
+  "File:Arafat pilgrims.jpg (déjà pour rahma, refusé pour arafat)",
+  "File:Baha 1308 IMG 4250.jpg (déjà pour nour, refusé pour arafat)",
+  "File:Kaaba in macca.jpg (déjà pour quba, refusé pour qiblatayn)",
+  "File:Kaaba in macca.jpg (déjà pour quba, refusé pour seven-mosques)",
+  "File:Baha 1308 IMG 4250.jpg (déjà pour nour, refusé pour uhud)",
+  "File:Kaaba in macca.jpg (déjà pour quba, refusé pour uhud)",
+  "File:MasjidNabawi.jpg (déjà pour seven-mosques, refusé pour uhud)"
+ ],
+ "landmarks": 30,
+ "withPhoto": 30,
+ "without": [],
+ "uniquePhotos": 60,
+ "dupRefs": 0,
+ "missingFiles": []
+}
