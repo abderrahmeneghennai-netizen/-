@@ -211,9 +211,7 @@ const V = {
     ${S.pos ? (detectedCity()
       ? `<p class="location-city">${detectedCity() === 'makkah' ? 'أنت الآن في مكة المكرمة' : 'أنت الآن في المدينة المنورة'} · يتم ترتيب الأماكن حسب قربها من موقعك.</p>`
       : '<p class="location-city outside">موقعك الحالي خارج نطاق مكة والمدينة. اختر المدينة التي تريد استكشافها.</p>') : ''}
-    <div class="dests dest-modern">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>
-    <p class="meta center">${ICONS.pin} ${t('offline')} · ${t('bankDate')} ${esc(S.bank.makkah?.at ? new Date(S.bank.makkah.at).toISOString().slice(0, 10) : CONSULTED)}</p>
-    <p class="warn">${t('bankLimit')}</p><p class="meta">${t('privacy')}</p>`;
+    <div class="dests dest-modern">${tile('makkah', 'makkahSub')}${tile('madinah', 'madinahSub')}</div>`;
   },
   city(c) {
     const items = CATS.map((k) => ({ k, n: catCount(c, k) }));
