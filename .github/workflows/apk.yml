@@ -1,41 +1,46 @@
 name: Construire Rafiq Al Haramain
+# Un envoi sur rafiq-0.4 lance seulement les tests.
+# La publication se fait à la main : Actions > Run workflow > branche rafiq-0.4.
 on:
   workflow_dispatch:
   push:
     branches: ["rafiq-0.4"]
 permissions:
-  contents: write
+  contents: read
 jobs:
-  build:
+  tests:
+    # Aucun secret et aucun droit d'écriture ici : les outils téléchargés ne voient pas la clé.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Tests unitaires (bloquants)
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee tests.log | tail -n 30
+      - name: Tests navigateur (dont mode avion, pas encore bloquants)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          (npm init -y >/dev/null 2>&1; npm i --no-save playwright@1.63.0 >/dev/null 2>&1; npx playwright install --with-deps chromium >/dev/null 2>&1; timeout 420 npm run test:ui; timeout 120 node tests/qibla.test.cjs) 2>&1 | tee ui.log | tail -n 40
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: rapport-tests, path: "tests.log\nui.log", if-no-files-found: ignore }
+  apk:
+    needs: tests
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/rafiq-0.4'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - name: Outils Android
         run: sudo apt-get update -qq && sudo apt-get install -y -qq aapt dalvik-exchange apksigner zipalign android-sdk-platform-23 default-jdk-headless imagemagick > /dev/null
-      - name: Charger la clé privée permanente
-        env:
-          ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
-        run: |
-          if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
-            echo "::error::Le secret GitHub ANDROID_SIGNING_CONFIG doit être ajouté avant de construire l'APK."
-            exit 1
-          fi
-          python3 - <<'PY'
-          import os, json, base64
-          cfg=json.loads(os.environ["ANDROID_SIGNING_CONFIG"])
-          path="/tmp/rafiq-release.keystore"
-          with open(path,"wb") as f:
-              f.write(base64.b64decode(cfg["keystore_base64"], validate=True))
-          os.chmod(path,0o600)
-          with open(os.environ["GITHUB_ENV"],"a") as f:
-              f.write("ANDROID_KEYSTORE_PATH="+path+"\n")
-              f.write("ANDROID_STORE_PASSWORD="+cfg["store_password"]+"\n")
-              f.write("ANDROID_KEY_ALIAS="+cfg["key_alias"]+"\n")
-              f.write("ANDROID_KEY_PASSWORD="+cfg["key_password"]+"\n")
-          PY
       - name: Banque de données (OpenStreetMap, ODbL)
         id: bank
         continue-on-error: true
@@ -80,25 +85,62 @@ jobs:
           fs.writeFileSync('bank-report.txt',out.join('\n')+'\n');console.log(out.join('\n'));
           "
           [ -f bank-build.json ] && cat bank-build.json >> bank-report.txt || true
-      - name: Tests unitaires
-        continue-on-error: true
+      - name: Signer l'APK avec la clé privée permanente
+        # La clé et les mots de passe n'existent que pendant cette étape (jamais dans GITHUB_ENV).
+        env:
+          ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
         run: |
-          set -o pipefail
-          npm test 2>&1 | tee tests.log | tail -n 30
-      - name: Tests navigateur (dont mode avion)
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          (npm init -y >/dev/null 2>&1; npm i --no-save playwright >/dev/null 2>&1; npx playwright install --with-deps chromium >/dev/null 2>&1; timeout 420 npm run test:ui; timeout 120 node tests/qibla.test.cjs) 2>&1 | tee ui.log | tail -n 40
-      - name: APK
-        run: |
-          set -o pipefail
+          set -euo pipefail
+          if [ -z "$ANDROID_SIGNING_CONFIG" ]; then
+            echo "::error::Le secret GitHub ANDROID_SIGNING_CONFIG doit être ajouté avant de construire l'APK."
+            exit 1
+          fi
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/rafiq-release.keystore"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH" build/store-password.txt build/key-password.txt' EXIT
+          champ() { python3 -I -c 'import os,json,sys; sys.stdout.write(json.loads(os.environ["ANDROID_SIGNING_CONFIG"])[sys.argv[1]])' "$1"; }
+          ANDROID_STORE_PASSWORD="$(champ store_password)"
+          ANDROID_KEY_PASSWORD="$(champ key_password)"
+          ANDROID_KEY_ALIAS="$(champ key_alias)"
+          echo "::add-mask::$ANDROID_STORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
+          export ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD ANDROID_KEY_ALIAS
+          (umask 077; champ keystore_base64 | base64 -d > "$ANDROID_KEYSTORE_PATH")
+          unset ANDROID_SIGNING_CONFIG
           npm run apk 2>&1 | tee apk.log | tail -n 20
       - name: Vérifier le contenu de l'APK
         run: |
           unzip -l build/rafiq-al-haramain-test.apk | grep -E "assets/web/(bank/|photos/)" > apk-content.txt || true
           echo "banques dans l'APK : $(grep -c 'bank/' apk-content.txt) ; photos dans l'APK : $(grep -c 'photos/' apk-content.txt)" | tee -a bank-report.txt
           aapt dump badging build/rafiq-al-haramain-test.apk | head -1 | tee -a bank-report.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rafiq-apk
+          path: |
+            build/rafiq-al-haramain-test.apk
+            bank-report.txt
+            photo-report.txt
+            photo-report.json
+            contact-all.jpg
+            covers-*.jpg
+            list-*.txt
+            bank-build.json
+            apk-content.txt
+            bank.log
+            photos.log
+            apk.log
+            web/bank/*.json
+  publier:
+    needs: apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { name: rafiq-apk }
+      - uses: actions/download-artifact@v4
+        with: { name: rapport-tests }
       - name: Publier (lien direct)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
@@ -106,12 +148,8 @@ jobs:
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest Rafiq-Al-Haramain.apk bank-report.txt photo-report.txt --target "${{ github.sha }}" --title "Rafiq Al Haramain" --notes "APK signée avec la clé privée permanente. Contenu : voir bank-report.txt."
       - name: Rapport lisible sur la branche build-report
-        if: always()
         run: |
           mkdir -p /tmp/rep/bank && cp web/bank/*.json /tmp/rep/bank/ 2>/dev/null || true
           for f in list-makkah.txt list-madinah.txt covers-makkah.jpg covers-madinah.jpg photo-report.txt photo-report.json contact-all.jpg bank-report.txt bank-build.json apk-content.txt bank.log photos.log tests.log ui.log apk.log; do cp $f /tmp/rep/ 2>/dev/null || true; done
           echo "run: ${{ github.run_id }} commit: ${{ github.sha }} statut: ${{ job.status }}" > /tmp/rep/run.txt
           cd /tmp/rep && git init -q -b build-report && git add -A && git -c user.name=ci -c user.email=ci@example.com commit -qm "rapport de construction" && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" build-report
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: rafiq-apk, path: "Rafiq-Al-Haramain.apk\nbank-report.txt" }
