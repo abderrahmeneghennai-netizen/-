@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { distanceM, priceClass, safeUrl, esc, CATEGORIES, normalize, classify, toRecord, filterPlaces, FREE_LICENSE } from '../web/lib.js';
+import { direction, dialNumber, distanceM, priceClass, safeUrl, esc, CATEGORIES, normalize, classify, toRecord, filterPlaces, FREE_LICENSE } from '../web/lib.js';
 import { PLACES, GUIDE } from '../web/data.js';
 import { STR } from '../web/i18n.js';
 import { CATS, ICONS } from '../web/ui.js';
@@ -67,4 +67,10 @@ test('banque embarquée : format, coordonnées plausibles, aucun avis ni photo i
     }
   }
   assert.equal(PLACES.length, 18);
+});
+test('direction vers l’hôtel et numéro à composer', () => {
+  const a = [21.4225, 39.82611];
+  assert.equal(direction(a, [21.43, 39.82611]), 'N'); assert.equal(direction(a, [21.4225, 39.84]), 'E');
+  assert.equal(direction(a, [21.41, 39.82611]), 'S'); assert.equal(direction(a, [21.4225, 39.81]), 'W');
+  assert.equal(dialNumber('+٢١٣ 555-00'), '+21355500'); assert.equal(dialNumber('abc'), '');
 });

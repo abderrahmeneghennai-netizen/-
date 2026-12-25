@@ -430,3 +430,16 @@ nav button.on{color:#FFE2A0}
 .gate-head .gate-number{width:36px;height:36px;border-radius:10px;font-size:1rem}
 .gate-head h3{margin:0}
 @media(max-width:380px){.gate-thumb{width:36px;height:36px}.gate-head{gap:6px}}
+
+/* Mon hôtel et Urgence */
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.btn.big{width:100%;min-height:58px;font-size:1.05rem;margin:6px 0;text-align:center}
+.quick .btn.big{margin:0}
+.btn.sos{background:#a3261b;border-color:#a3261b;color:#fff;font-weight:700}
+.seg2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stack{display:grid;gap:10px}
+fieldset{border:1px solid var(--line);border-radius:10px;display:grid;gap:8px;min-width:0;margin:0}legend{font-weight:700}
+.dist{font-size:1.6rem;font-weight:700;text-align:center;margin:12px 0}
+#sheet{max-height:88vh}
+.sheet-text{text-align:center;font-size:1.15rem;overflow-wrap:anywhere}.sheet-text .taxi-name{font-size:2rem;font-weight:700;margin:8px 0}
+.sheet-text dt{color:var(--muted);font-size:.95rem;margin-top:12px}.sheet-text dd{margin:0;font-size:1.4rem;font-weight:700}

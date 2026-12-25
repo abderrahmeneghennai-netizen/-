@@ -6,6 +6,17 @@ export function distanceM(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
+// Direction de a vers b : un des 8 points cardinaux.
+export function direction(a, b) {
+  const r = Math.PI / 180, dLon = (b[1] - a[1]) * r;
+  const y = Math.sin(dLon) * Math.cos(b[0] * r);
+  const x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos(dLon);
+  const deg = (Math.atan2(y, x) / r + 360) % 360;
+  return ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+}
+// Numéro à composer : chiffres arabes (٠-٩, ۰-۹) convertis, le reste retiré.
+export const dialNumber = (n) => String(n || '').replace(/[٠-٩۰-۹]/g, (d) => d.charCodeAt(0) & 15).replace(/[^+\d]/g, '');
+
 // gratuit / payant / sous conditions / inconnu : jamais déduit sans indication dans la source.
 export function priceClass(tags) {
   const fee = (tags.fee || '').toLowerCase();

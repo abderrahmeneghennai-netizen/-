@@ -1,7 +1,7 @@
 import { MOSQUES, GUIDE, GUIDE_SOURCES, OFFICIAL, CONSULTED } from './data.js';
 import { STR } from './i18n.js';
 import { ICONS, CATS } from './ui.js';
-import { distanceM, filterPlaces, normalize, esc, safeUrl } from './lib.js';
+import { distanceM, filterPlaces, normalize, esc, safeUrl, direction, dialNumber } from './lib.js';
 
 const store = {
   get(k, d) { try { const v = localStorage.getItem('rafiq.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
@@ -13,7 +13,8 @@ const S = {
   favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []), reviews: store.get('reviews', {}),
   bank: {}, pos: null, posMsg: '', geoAttempted: false, editing: null, prayerData: null, prayerError: '', locating: false, compassOn: false, compassHeading: null,
   f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', radius: 'all', n: 40 },
-  mapCat: 'all', mapZoom: 1000, mapHits: []
+  mapCat: 'all', mapZoom: 1000, mapHits: [],
+  hotels: store.get('hotels', {}), sos: store.get('sos', {}), hotelCity: null, back: null
 };
 const $ = (s, r = document) => r.querySelector(s);
 const t = (k) => STR[k]?.[S.lang] ?? k;
@@ -159,6 +160,36 @@ async function startCompass() {
   }, 3000);
 }
 
+const hotelCity = () => S.hotelCity || detectedCity() || 'makkah';
+function backInfo() {
+  const c = hotelCity(), b = S.back, h = S.hotels[c];
+  if (!b || b.city !== c || !h?.coord) return '';
+  if (b.loading) return `<p class="empty">${t('locating')}</p>`;
+  if (b.error) return `<p class="warn">${t('geoError')}</p>`;
+  const d = distanceM(b.coord, h.coord);
+  return `<p class="dist">${fmtDist(d)}${d > 30 ? ' · ' + t('dir' + direction(b.coord, h.coord)) : ''}</p>
+    ${b.accuracy > 100 ? `<p class="warn">${t('weakGps')} (± ${b.accuracy} m)</p>` : ''}
+    <div class="actions"><a class="btn" href="https://www.google.com/maps/dir/?api=1&amp;destination=${h.coord[0]},${h.coord[1]}&amp;travelmode=walking" target="_blank" rel="noopener noreferrer">${t('route')}</a></div>`;
+}
+const fix = () => new Promise((ok, ko) => navigator.geolocation
+  ? navigator.geolocation.getCurrentPosition((g) => ok({ coord: [g.coords.latitude, g.coords.longitude], accuracy: Math.round(g.coords.accuracy) }), ko, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 })
+  : ko(new Error('no geolocation')));
+function saveHotel(city, values) { S.hotels = { ...S.hotels, [city]: { ...S.hotels[city], ...values } }; store.set('hotels', S.hotels); }
+const callButton = (k) => { const n = dialNumber(S.sos[k + 'Phone']); return n ? `<a class="btn gold" href="tel:${n}">${t('call')}</a>` : ''; };
+function showSheet(html) { $('#sheet .sheet-text').innerHTML = html; $('#sheet [value=close]').textContent = t('close'); $('#sheet').showModal(); }
+// Fiche à montrer à un tiers : titres en arabe, puis dans la langue choisie.
+function sosSheet() {
+  const v = S.sos;
+  const both = (k) => S.lang === 'ar' ? STR[k].ar : `${STR[k].ar} · ${STR[k][S.lang]}`;
+  const row = (k, ...values) => { const x = values.filter(Boolean); return x.length ? `<dt>${both(k)}</dt>${x.map((y) => `<dd dir="auto">${esc(y)}</dd>`).join('')}` : ''; };
+  const hotels = CITIES.map((c) => {
+    const h = S.hotels[c];
+    if (!h?.name && !h?.address && !h?.room) return '';
+    return `<dt>${both('hotel')} · ${STR[c].ar}</dt>${[h.name, h.address].filter(Boolean).map((x) => `<dd dir="auto">${esc(x)}</dd>`).join('')}${h.room ? `<dd>${STR.hotelRoom.ar} : <bdi>${esc(h.room)}</bdi></dd>` : ''}`;
+  }).join('');
+  return `<h3>${both('sosCard')}</h3><dl>${row('sosName', v.name)}${row('sosBlood', v.blood)}${row('sosAllergy', v.allergy)}${row('sosIllness', v.illness)}${row('sosDrugs', v.drugs)}
+    ${row('sosLeader', v.leaderName, v.leaderPhone)}${row('sosAgency', v.agencyName, v.agencyPhone)}${row('sosFamily', v.familyName, v.familyPhone)}${hotels}</dl>`;
+}
 function homePrayerCard() {
   const ar = S.lang === 'ar', fr = S.lang === 'fr';
   const txt = (a,f,e) => ar ? a : fr ? f : e;
@@ -174,6 +205,7 @@ const V = {
   home() {
     const tile = (c, sub) => `<a class="dest ${c}" href="#city/${c}"><div class="dest-in"><span class="dest-ar" lang="ar">${STR[c].ar}</span><small>${esc(t(sub))}</small><em>${num((S.bank[c]?.places || []).length)} ${t('places')}</em>${coverCredit(c)}</div></a>`;
     return `<section class="hero hero-modern"><div class="hero-glow"></div><div class="hero-brand"><img src="logo.svg" alt="" width="58" height="58"><span class="live-pill"><i></i> ${S.lang === 'ar' ? 'دليلك في الحرمين' : S.lang === 'fr' ? 'Votre guide des lieux saints' : 'Your Haramain companion'}</span></div><h1>${t('app')}</h1><p>${S.lang === 'ar' ? 'رحلتك في مكة والمدينة… أقرب وأسهل' : S.lang === 'fr' ? 'Votre séjour à La Mecque et Médine, en toute simplicité' : 'Explore Makkah and Madinah with ease'}</p></section>
+    <div class="quick"><a class="btn big" href="#hotel">${ICONS.hotels} ${t('hotel')}</a><a class="btn big sos" href="#sos">${ICONS.medical} ${t('sos')}</a></div>
     ${homePrayerCard()}
     ${S.pos ? (detectedCity()
       ? `<p class="location-city">${detectedCity() === 'makkah' ? 'أنت الآن في مكة المكرمة' : 'أنت الآن في المدينة المنورة'} · يتم ترتيب الأماكن حسب قربها من موقعك.</p>`
@@ -313,6 +345,41 @@ const V = {
     }).join('');
     return '<div class="top"><a class="iconbtn" href="#map" aria-label="' + t('back') + '">' + ICONS.back + '</a><h2>' + STR[c].ar + ' — ' + STR[c].fr + '</h2></div><div class="plist">' + (cards || '<p class="empty">' + t('empty') + '</p>') + '</div>';
   },
+  hotel() {
+    const c = hotelCity(), h = S.hotels[c] || {};
+    const field = (k, label, max) => `<label>${label}<input name="${k}" maxlength="${max}" dir="auto" value="${esc(h[k] || '')}"></label>`;
+    return `<h2>${t('hotel')}</h2>
+    <div class="seg2">${CITIES.map((x) => `<button class="btn${c === x ? ' gold' : ''}" data-act="hotel-city" data-id="${x}" aria-pressed="${c === x}">${t(x)}</button>`).join('')}</div>
+    <div class="card">
+      ${h.coord
+        ? `<button class="btn gold big" data-act="hotel-back">${t('hotelBack')}</button><div id="back">${backInfo()}</div>
+           <p class="meta">${t('hotelSaved')} ${new Date(h.savedAt).toLocaleString(S.lang)} (${t('accuracy')} ± ${h.accuracy} m)</p>`
+        : `<p class="warn">${t('hotelNone')}</p>`}
+      <button class="btn big${h.coord ? '' : ' gold'}" data-act="hotel-here">${t('hotelHere')}</button>
+    </div>
+    <form id="hotelform" data-city="${c}" class="card stack">${field('name', t('hotelName'), 100)}${field('address', t('hotelAddr'), 200)}${field('room', t('hotelRoom'), 20)}</form>
+    <div class="actions">
+      <button class="btn gold" data-act="hotel-taxi">${t('hotelTaxi')}</button>
+      <button class="btn" data-act="hotel-delete">${t('hotelDelete')}</button>
+    </div>
+    <p class="meta">${t('hotelNote')}</p>`;
+  },
+  sos() {
+    const v = S.sos;
+    const field = (k, label, extra = 'dir="auto" maxlength="200"') => `<label>${label}<input name="${k}" ${extra} value="${esc(v[k] || '')}"></label>`;
+    const contact = (k, label) => `<fieldset><legend>${label}</legend>${field(k + 'Name', t('sosContact'))}${field(k + 'Phone', t('sosPhone'), 'type="tel" dir="ltr" maxlength="25"')}<div id="call-${k}">${callButton(k)}</div></fieldset>`;
+    return `<h2>${t('sos')}</h2>
+    <a class="btn big sos" href="tel:911">911 · ${t('sosCall')}</a>
+    <a class="btn big" href="tel:937">937 · ${t('sosHealth')}</a>
+    <button class="btn gold big" data-act="sos-show">${t('sosShow')}</button>
+    <form id="sosform" class="card stack"><h3>${t('sosCard')}</h3><p class="meta">${t('sosAuto')}</p>
+      ${field('name', t('sosName'))}
+      <label>${t('sosBlood')}<select name="blood" dir="ltr">${['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map((g) => `<option value="${g}"${g === (v.blood || '') ? ' selected' : ''}>${g || '—'}</option>`).join('')}</select></label>
+      ${field('allergy', t('sosAllergy'))}${field('illness', t('sosIllness'))}${field('drugs', t('sosDrugs'))}
+      ${contact('leader', t('sosLeader'))}${contact('agency', t('sosAgency'))}${contact('family', t('sosFamily'))}
+    </form>
+    <div class="actions"><button class="btn" data-act="sos-delete">${t('sosDelete')}</button></div>`;
+  },
   favs() {
     const fs = S.favs.map(place).filter(Boolean);
     return `<h2>${t('favs')}</h2><div class="plist">${fs.map(placeCard).join('') || `<p class="empty">${t('emptyFav')}</p>`}</div>`;
@@ -427,7 +494,9 @@ function locate() {
 
 const DRAWER_GROUPS = [
   { title: 'التطبيق', items: [
-    ['home','الرئيسية','home']
+    ['home','الرئيسية','home'],
+    ['hotel','فندقي','hotels'],
+    ['sos','الطوارئ','medical']
   ]},
   { title: 'الخدمات الأساسية', items: [
     ['prayer','القبلة','prayer'],
@@ -487,7 +556,7 @@ function render() {
   qiblaAligned = false; alignCount = 0;
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
-  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
+  const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), hotel: () => V.hotel(), sos: () => V.sos(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
   drawDrawer();
   $('#view').innerHTML = fn(); $('#view').classList.remove('in'); void $('#view').offsetWidth; $('#view').classList.add('in');
   $('#brand').textContent = t('app'); $('#theme').innerHTML = S.theme === 'dark' ? '☀' : '☾'; $('#lang').value = S.lang;
@@ -502,6 +571,39 @@ addEventListener('hashchange', () => { const key = location.hash.split('/').slic
 addEventListener('online', render); addEventListener('offline', render);
 
 const ACT = {
+  'hotel-city'(id) { S.hotelCity = id; S.back = null; render(); },
+  async 'hotel-here'() {
+    const city = hotelCity();
+    if (S.hotels[city]?.coord && !confirm(t('hotelReplace'))) return;
+    toast(t('locating'));
+    try {
+      const g = await fix();
+      saveHotel(city, { coord: g.coord, accuracy: g.accuracy, savedAt: Date.now() });
+      S.back = null; if (location.hash === '#hotel') render();
+      toast(g.accuracy > 100 ? t('weakGps') : t('save') + ' ✓');
+    } catch { toast(t('geoError')); }
+  },
+  async 'hotel-back'() {
+    const req = { city: hotelCity(), loading: true };
+    S.back = req;
+    const show = () => { const el = $('#back'); if (el) el.innerHTML = backInfo(); };
+    show();
+    let res;
+    try { res = { city: req.city, ...(await fix()) }; } catch { res = { city: req.city, error: true }; }
+    if (S.back !== req) return;
+    S.back = res; show();
+  },
+  'hotel-taxi'() {
+    const c = hotelCity(), h = S.hotels[c] || {};
+    showSheet(`<p lang="ar">أرجو إيصالي إلى هذا الفندق</p><p class="taxi-name" dir="auto">${esc(h.name || '')}</p><p dir="auto">${esc(h.address || '')}</p><p lang="ar">${STR[c].ar}</p>`);
+  },
+  'hotel-delete'() {
+    if (!confirm(t('hotelConfirm'))) return;
+    const rest = { ...S.hotels }; delete rest[hotelCity()];
+    S.hotels = rest; store.set('hotels', rest); S.back = null; render();
+  },
+  'sos-show'() { showSheet(sosSheet()); },
+  'sos-delete'() { if (!confirm(t('sosConfirm'))) return; S.sos = {}; store.set('sos', S.sos); render(); },
   locate, compass() { startCompass(); }, async 'refresh-prayer'() { await loadPrayerTimes(); render(); }, more() { S.f.n += 40; render(); },
   fav(id) { S.favs = S.favs.includes(id) ? S.favs.filter((x) => x !== id) : [...S.favs, id]; store.set('favs', S.favs); render(); },
   copy(_, el) { navigator.clipboard?.writeText(el.dataset.v).then(() => toast(t('copied')), () => {}); },
@@ -557,6 +659,16 @@ document.addEventListener('change', (e) => {
   else if (el.dataset.f === 'mapcat') { S.mapCat = el.value; render(); }
   else if (el.dataset.f) { S.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; S.f.n = 40; render(); }
 });
+document.body.insertAdjacentHTML('beforeend', '<dialog id="sheet"><form method="dialog"><div class="sheet-text" dir="rtl"></div><button class="btn gold" value="close"></button></form></dialog>');
+document.addEventListener('input', (e) => {
+  const el = e.target, form = el.form?.id;
+  if (form === 'hotelform') saveHotel(el.form.dataset.city, { [el.name]: el.value });
+  if (form === 'sosform') {
+    S.sos = { ...S.sos, [el.name]: el.value }; store.set('sos', S.sos);
+    if (el.name.endsWith('Phone')) { const k = el.name.slice(0, -5); $('#call-' + k).innerHTML = callButton(k); }
+  }
+});
+document.addEventListener('submit', (e) => { if (e.target.id === 'hotelform' || e.target.id === 'sosform') e.preventDefault(); });
 let qt;
 document.addEventListener('input', (e) => {
   if (e.target.id !== 'q') return; S.f.q = e.target.value; clearTimeout(qt);
