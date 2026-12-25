@@ -10,6 +10,7 @@ const store = {
 const S = {
   lang: 'ar',
   theme: store.get('theme', 'dark'),
+  size: store.get('size', 0),
   favs: store.get('favs', []), plan: store.get('plan', []), steps: store.get('steps', []), reviews: store.get('reviews', {}),
   bank: {}, pos: null, posMsg: '', geoAttempted: false, editing: null, prayerData: null, prayerError: '', locating: false, compassOn: false, compassHeading: null,
   f: { q: '', sort: 'dist', price: '', stars: '', wheelchair: false, wifi: false, sector: '', radius: 'all', n: 40 },
@@ -555,6 +556,7 @@ function drawDrawer() {
 function render() {
   qiblaAligned = false; alignCount = 0;
   document.documentElement.lang = S.lang; document.documentElement.dir = S.lang === 'ar' ? 'rtl' : 'ltr'; document.documentElement.dataset.theme = S.theme;
+  document.documentElement.dataset.size = S.size;
   const [r, a, b] = location.hash.slice(1).split('/'); const route = r || 'home';
   const fn = { home: () => V.home(), city: () => V.city(a), list: () => V.list(a, b), place: () => V.place(decodeURIComponent(a || '')), map: () => V.map(), mapcity: () => V.mapcity(a), gates: () => V.gates(), prayer: () => V.prayer(), duas: () => V.duas(), favs: () => V.favs(), hotel: () => V.hotel(), sos: () => V.sos(), guide: () => V.guide(), plan: () => V.plan() }[route] || (() => V.home());
   drawDrawer();
@@ -649,6 +651,11 @@ document.addEventListener('click', (e) => {
   }
 
   const el = e.target.closest('[data-act]'); if (el) { ACT[el.dataset.act]?.(el.dataset.id, el); return; }
+  if (e.target.closest('#textsize')) {
+    S.size = (S.size + 1) % 3; store.set('size', S.size); document.documentElement.dataset.size = S.size;
+    toast([['خط عادي', 'Texte normal', 'Normal text'], ['خط كبير', 'Grand texte', 'Large text'], ['خط كبير جدًا', 'Très grand texte', 'Extra large text']][S.size][['ar', 'fr', 'en'].indexOf(S.lang)]);
+    return;
+  }
   if (e.target.closest('#theme')) { S.theme = S.theme === 'dark' ? 'light' : 'dark'; store.set('theme', S.theme); render(); }
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#drawer-backdrop').hidden) { $('#drawer-backdrop').hidden = true; $('#menu-toggle').setAttribute('aria-expanded', 'false'); } });

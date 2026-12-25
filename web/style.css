@@ -443,3 +443,14 @@ fieldset{border:1px solid var(--line);border-radius:10px;display:grid;gap:8px;mi
 #sheet{max-height:88vh}
 .sheet-text{text-align:center;font-size:1.15rem;overflow-wrap:anywhere}.sheet-text .taxi-name{font-size:2rem;font-weight:700;margin:8px 0}
 .sheet-text dt{color:var(--muted);font-size:.95rem;margin-top:12px}.sheet-text dd{margin:0;font-size:1.4rem;font-weight:700}
+
+/* Taille du texte : normale, grande, très grande */
+body{font-size:1rem}
+html[data-size="1"]{font-size:118%}
+html[data-size="2"]{font-size:136%}
+header{gap:6px;padding-inline:10px}
+#textsize{font-weight:700}
+header strong{font-size:16px}
+header select{width:60px;padding:0 6px}
+#off{font-size:11px}
+@media(max-width:400px){header{gap:5px;padding-inline:8px}header button,header select,#menu-toggle{min-width:38px}header button{padding:0 6px}header select{width:52px;padding:0 3px}header strong{font-size:15px}}
