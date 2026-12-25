@@ -454,3 +454,6 @@ header strong{font-size:16px}
 header select{width:60px;padding:0 6px}
 #off{font-size:11px}
 @media(max-width:400px){header{gap:5px;padding-inline:8px}header button,header select,#menu-toggle{min-width:38px}header button{padding:0 6px}header select{width:52px;padding:0 3px}header strong{font-size:15px}}
+/* Le nom de l'application n'est jamais coupé : s'il manque de place, les boutons passent à la ligne */
+header{flex-wrap:wrap;justify-content:flex-end}
+header strong{flex:1 0 auto;overflow:visible;text-overflow:clip}
