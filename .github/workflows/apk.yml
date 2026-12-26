@@ -107,6 +107,20 @@ jobs:
           (umask 077; champ keystore_base64 | base64 -d > "$ANDROID_KEYSTORE_PATH")
           unset ANDROID_SIGNING_CONFIG
           npm run apk 2>&1 | tee apk.log | tail -n 20
+      - name: Vérifier que la signature est la même que l'APK en ligne (bloquant)
+        # Si la clé diffère, les mises à jour ne s'installeraient plus : rien n'est publié.
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          set -euo pipefail
+          gh release download latest --repo "$GITHUB_REPOSITORY" --pattern Rafiq-Al-Haramain.apk --output "$RUNNER_TEMP/en-ligne.apk"
+          empreinte() { apksigner verify --print-certs "$1" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' | sort; }
+          ancienne="$(empreinte "$RUNNER_TEMP/en-ligne.apk")"
+          nouvelle="$(empreinte build/rafiq-al-haramain-test.apk)"
+          if [ -z "$ancienne" ] || [ "$ancienne" != "$nouvelle" ]; then
+            echo "::error::La signature diffère de l'APK en ligne (ou est illisible). Publication bloquée."
+            exit 1
+          fi
+          echo "Signature identique à l'APK en ligne : $nouvelle"
       - name: Vérifier le contenu de l'APK
         run: |
           unzip -l build/rafiq-al-haramain-test.apk | grep -E "assets/web/(bank/|photos/)" > apk-content.txt || true
